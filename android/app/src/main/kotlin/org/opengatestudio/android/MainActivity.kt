@@ -63,10 +63,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -273,14 +275,18 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
             exportNotice = null
             eventLog.clear()
 
-            if (!offlineMockMode) {
-                OpenGateForegroundService.startSession(
-                    context,
-                    "Running ${selectedBody.label} $action over USB-OTG…"
-                )
-            }
-
+            var serviceStarted = false
             try {
+                if (!offlineMockMode) {
+                    statusHeadline = "Requesting USB camera permission…"
+                    withContext(Dispatchers.IO) { usbBridge.ensureCameraPermission() }
+                    OpenGateForegroundService.startSession(
+                        context,
+                        "Running ${selectedBody.label} $action over USB-OTG…"
+                    )
+                    serviceStarted = true
+                    withContext(Dispatchers.IO) { OpenGateForegroundService.awaitReady() }
+                }
                 val res = withContext(Dispatchers.IO) {
                     bridge.executeRun(
                         action = action,
@@ -382,9 +388,15 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                 }
                 refreshState()
                 refreshUsbSummary()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                statusHeadline = "Session stopped: ${e.message ?: e.javaClass.simpleName}"
+                eventLog.add("ERROR: $statusHeadline")
             } finally {
-                if (!offlineMockMode) {
-                    OpenGateForegroundService.stopSession(context)
+                if (serviceStarted) {
+                    runCatching { OpenGateForegroundService.stopSession(context) }
+                        .onFailure { eventLog.add("Service cleanup: ${it.message}") }
                 }
                 isRunning = false
             }
@@ -408,6 +420,7 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                     Box {
                         Row(
                             modifier = Modifier
+                                .testTag("camera_selector")
                                 .clickable(enabled = !isRunning) { bodyMenuExpanded = true }
                                 .padding(vertical = 6.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -526,6 +539,7 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                 ) {
                     Row(
                         modifier = Modifier
+                            .testTag("firmware_consent")
                             .fillMaxWidth()
                             .clickable(enabled = !isRunning) {
                                 val checked = !confirmFirmwareAndRam
@@ -578,7 +592,7 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                                 }
                             },
                             enabled = expressEnabled,
-                            modifier = Modifier
+                            modifier = Modifier.testTag("express_apply")
                                 .fillMaxWidth()
                                 .height(52.dp)
                         ) {
@@ -929,6 +943,7 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
                                     checked = includeDdxbase,
+                                    modifier = Modifier.testTag("pixel_checkbox"),
                                     enabled = !isRunning,
                                     onCheckedChange = { includeDdxbase = it }
                                 )

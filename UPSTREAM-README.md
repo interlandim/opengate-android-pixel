@@ -75,7 +75,7 @@ All 262 `.so` helper binaries across 7 bodies in `kits/` are compiled reproducib
 | Camera Body | Model ID | Pinned Firmware | `body_id` | Build ID (`version.txt`) | Pinned Helpers | Evidence Summary |
 |---|---|---|---|---|---:|---|
 | **Sony ZV-E1** | `ZV-E1` | **`2.02`** | `zve1_202` | `32000_08.2025101101` | 66 `.so` | Bytes + Emu ✅ · `23.98p` + SteadyShot HW ✅ · `25p`/`29.97p`/Experimental ⬜ |
-| **Sony a7S III** | `ILCE-7SM3` | **`5.01`** | `a7s3_501` | `39183_16.2026041504` | 55 `.so` | Bytes + Emu ✅ · `23.98p` HW ✅ · `25p`/`29.97p`/Experimental ⬜ |
+| **Sony a7S III** | `ILCE-7SM3` | **`5.01`** | `a7s3_501` | `39183_16.2026041504` | 59 `.so` | Bytes + Emu ✅ · `23.98p` HW ✅ · `25p`/`29.97p`/Experimental ⬜ |
 | **Sony FX3** | `ILME-FX3 (not FX3A)` | **`7.02`** | `fx3_702` | `39180_21.2025122503` | 55 `.so` | Bytes + Emu ✅ · `23.98p` + PAL `25p` + 4:3 panel HW ✅ · `29.97p`/Experimental ⬜ |
 | **Sony FX3A** | `ILME-FX3A` | **`2.00`** | `fx3a_200` | `39181_03.2025080201` | 41 `.so` | Bytes + Emu ✅ · `23.98p`/`25p`/`29.97p` awaiting HW test ⬜ |
 | **Sony a6700** | `ILCE-6700` | **`2.00`** | `a6700_200` | `32001_06.2025052401` | 19 `.so` | Bytes + Emu ✅ · `23.98p`/`25p`/`29.97p`/`50p` awaiting HW test ⬜ |

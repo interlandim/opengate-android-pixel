@@ -33,7 +33,7 @@
       "model_id": "ILCE-7SM3",
       "firmware": "5.01",
       "version_txt": "39183_16.2026041504",
-      "helper_count": 55
+      "helper_count": 59
     },
     "fx3_702": {
       "camera": "Sony FX3",
@@ -76,7 +76,11 @@
       "id": "safe_daily_3x2",
       "label": "Safe Daily 3:2 (Recommended)",
       "tier": "recommended",
-      "packs": ["core_open_gate", "mp4_3x2", "screen_3x2"],
+      "packs": [
+        "core_open_gate",
+        "mp4_3x2",
+        "screen_3x2"
+      ],
       "fps": "23.98p / 25p (PAL) / 29.97p",
       "notes": "Smallest volatile RAM footprint; 23.98p open-gate core is hardware-reported across ZV-E1 (PR #8), a7S III (#3/#7), and FX3 (#5/#10)."
     },
@@ -84,7 +88,10 @@
       "id": "hfr_fallback_daily",
       "label": "HFR Auto-Fallback Dual-Aspect (Track 1)",
       "tier": "experimental",
-      "packs": ["core_open_gate", "hfr_fallback"],
+      "packs": [
+        "core_open_gate",
+        "hfr_fallback"
+      ],
       "fps": "3:2 <=30p + automatic 16:9 at 50p/60p/120p",
       "notes": "Replaces mp4_3x2/screen_3x2/hdmi32 so 50p/60p/120p switches fall back cleanly to 16:9 instead of crashing; Unicorn AArch64 verified, awaiting hardware capture proof."
     },

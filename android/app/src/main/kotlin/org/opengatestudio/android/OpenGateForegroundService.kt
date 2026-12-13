@@ -13,6 +13,8 @@ import android.os.IBinder
 import android.os.PowerManager
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Keeps USB-OTG step execution alive across dial switches and cable replugs
@@ -28,7 +30,18 @@ class OpenGateForegroundService : Service() {
         const val ACTION_CANCEL_SAFELY = "org.opengatestudio.android.CANCEL_SAFELY"
         const val EXTRA_STATUS_TEXT = "status_text"
 
+        @Volatile private var startupLatch = CountDownLatch(1)
+        @Volatile private var startupFailure: String? = null
+
+        /** Wait on a worker thread; camera execution must not begin before service readiness. */
+        fun awaitReady() {
+            check(startupLatch.await(10, TimeUnit.SECONDS)) { "Android did not start the USB session service. Nothing was sent." }
+            check(startupFailure == null) { "Android could not start the USB session: $startupFailure. Nothing was sent." }
+        }
+
         fun startSession(context: Context, statusText: String = "Running OpenGate companion step…") {
+            startupLatch = CountDownLatch(1)
+            startupFailure = null
             val intent = Intent(context, OpenGateForegroundService::class.java).apply {
                 action = ACTION_START_SESSION
                 putExtra(EXTRA_STATUS_TEXT, statusText)
@@ -91,21 +104,29 @@ class OpenGateForegroundService : Service() {
             }
         }
 
-        cancelRequested.set(false)
-        ensureChannel()
-        val initialStatus = intent?.getStringExtra(EXTRA_STATUS_TEXT)
-            ?: "Waiting for Sony camera over USB-C…"
-        val notification = buildNotification(initialStatus)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            cancelRequested.set(false)
+            ensureChannel()
+            val initialStatus = intent?.getStringExtra(EXTRA_STATUS_TEXT)
+                ?: "Waiting for Sony camera over USB-C…"
+            val notification = buildNotification(initialStatus)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            acquireWakeLock()
+        } catch (e: Exception) {
+            startupFailure = e.message ?: e.javaClass.simpleName
+            releaseWakeLock()
+            stopSelf()
+        } finally {
+            startupLatch.countDown()
         }
-        acquireWakeLock()
         return START_NOT_STICKY
     }
 

@@ -79,6 +79,19 @@ class UsbBridge(private val context: Context) {
             }
     }
 
+    /** Permission only: no USB interface is opened or camera command sent. Run off the UI thread. */
+    fun ensureCameraPermission() {
+        val devices = usbManager.deviceList.values.filter { it.vendorId == SONY_VID }
+        check(devices.size == 1) {
+            if (devices.isEmpty()) "No Sony camera connected. Connect the camera by USB-C and try again."
+            else "More than one Sony USB device connected. Connect only the intended camera."
+        }
+        val device = devices.single()
+        check(usbManager.hasPermission(device) || requestPermissionBlocking(device, DEFAULT_PERMISSION_TIMEOUT_MS)) {
+            "USB permission was not granted. Tap Apply again and allow access to the camera."
+        }
+    }
+
     fun openAndClaim(deviceId: Int, timeoutMs: Int): Int? {
         val device = usbManager.deviceList.values.firstOrNull { it.deviceId == deviceId }
             ?: return null
@@ -222,7 +235,7 @@ class UsbBridge(private val context: Context) {
         } else {
             PendingIntent.FLAG_UPDATE_CURRENT
         }
-        val permIntent = PendingIntent.getBroadcast(context, device.deviceId, Intent(ACTION_USB_PERMISSION), flags)
+        val permIntent = PendingIntent.getBroadcast(context, device.deviceId, Intent(ACTION_USB_PERMISSION).setPackage(context.packageName), flags)
         val filter = IntentFilter(ACTION_USB_PERMISSION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
