@@ -1,0 +1,33 @@
+# Sony firmware images, decrypted partitions, and extracted binaries (NEVER commit)
+*.DAT
+BODYDATA*
+nflasha*
+*cpapp*
+*av-cam*
+*appFw*
+*libmpr*
+*libsencore*
+*libJiritsu*
+*DmmCfg*
+fx30_fw/
+firmwares/
+camera_private/
+sessions/
+
+# Build, packaging, and Python artifacts
+.DS_Store
+.build/
+/build/
+dist/
+macos/OpenGateStudio/dist/
+__pycache__/
+*.pyc
+.venv/
+
+# Local Android Gradle build outputs and generated kit assets (NEVER commit)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/opengate_kit.zip
+android/app/src/main/assets/payload_manifest.json

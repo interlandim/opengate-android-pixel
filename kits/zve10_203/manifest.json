@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "body_id": "zve10_203",
+  "camera": "ZV-E10",
+  "firmware": "2.03",
+  "version_txt": "30110_06.2026060501",
+  "toolchain": "ziglang 0.13.0 (clang 18.1.6)",
+  "persistent_writes": false,
+  "device_info": {
+    "file": "DeviceInfo.xml",
+    "sha256": "e44713178fad970870ead845c93abdfcf150c418de11b306da91f2d09d67c1b7",
+    "size": 517
+  },
+  "readonly": {
+    "check": {
+      "file": "libJit_zve10_check.so",
+      "sha256": "14683d600de5f9c231ca5e79b4a4729f72312182a1a307251dd33f01b25c9cba",
+      "size": 34732,
+      "level": 101,
+      "summary": "Coherent read-only preflight check (zve10read_v2: 45 av + 40 lm sites)"
+    },
+    "dump": {
+      "file": "libJit_zve10_dump.so",
+      "sha256": "ac6e3a9f6cec848ffcf832cf58f071b03a67c64942c6ef72e37ef6709a70d277",
+      "size": 20368,
+      "level": 102,
+      "summary": "Coherent read-only diagnostic dump + DDR/camlog pages (zve10read_v2)"
+    }
+  },
+  "packs": {
+    "core_open_gate": {
+      "label": "Core 3:2 Open Gate (Sensor Squeezed 3840x2160)",
+      "required": true,
+      "apply_steps": [
+        "L5"
+      ],
+      "putback_steps": [
+        "L6"
+      ],
+      "summary": "Expands 4K24p unsplit sensor readout to full 6000x4000 (3:2) vertically squeezed into standard 3840x2160 XAVC S 4K"
+    },
+    "raster_2560": {
+      "label": "True 3840x2560 3:2 Raster (Experimental)",
+      "required": false,
+      "default_enabled": false,
+      "apply_steps": [
+        "L16",
+        "L19"
+      ],
+      "putback_steps": [
+        "L20",
+        "L17"
+      ],
+      "summary": "Experimental native 3840x2560 H.264 output across movie size, encoder descriptors, VCD profiles, and libmpr (leave off for Safe Daily 3:2)"
+    }
+  },
+  "steps": {
+    "L5": {
+      "file": "libJit_zve10_L5.so",
+      "sha256": "cb4a3cef1d85e25dfaf54be2c6fea853a76a2e146c567b25f2c44dc95a8d2672",
+      "size": 15400,
+      "level": 205,
+      "summary": "Apply sensor 3:2 full-height readout (ogsq_zve10_v1: 16 sites)"
+    },
+    "L6": {
+      "file": "libJit_zve10_L6.so",
+      "sha256": "56485796ae947b58f7e400479bf03822b11976a0ff0df45c7352192aa56b2b1e",
+      "size": 15416,
+      "level": 206,
+      "summary": "Put back sensor 3:2 full-height readout (ogsq_zve10_v1)"
+    },
+    "L16": {
+      "file": "libJit_zve10_L16.so",
+      "sha256": "053f5f99814b5c6f5a7cc9b50b1e029cacc1f584fc2e71c4a8c69d88b10fb405",
+      "size": 15332,
+      "level": 216,
+      "summary": "Apply movie output height 2160 -> 2560 (outsz2560_zve10_v1: 9 sites)"
+    },
+    "L17": {
+      "file": "libJit_zve10_L17.so",
+      "sha256": "baca4ab2082c2c0b5b8ad156633a48a43573eb0d78fd5454b5f34f30b73d40cc",
+      "size": 15360,
+      "level": 217,
+      "summary": "Put back movie output height (outsz2560_zve10_v1)"
+    },
+    "L19": {
+      "file": "libJit_zve10_L19.so",
+      "sha256": "43014f57a1ad04afb5db5b246a9541e1f17454cd6c1a8e79c986e1eb6d6a1169",
+      "size": 22292,
+      "level": 219,
+      "summary": "Apply encoder/muxer 3840x2560 tables (ogfile2560_zve10_v1: 20 av + 40 lm sites)"
+    },
+    "L20": {
+      "file": "libJit_zve10_L20.so",
+      "sha256": "4b8d2c13a3936a125555c808e25292557485b66ce2dfcfa1903ee147351e47fc",
+      "size": 22316,
+      "level": 220,
+      "summary": "Put back encoder/muxer 3840x2560 tables (ogfile2560_zve10_v1)"
+    }
+  }
+}

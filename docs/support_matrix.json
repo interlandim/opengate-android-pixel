@@ -1,0 +1,1087 @@
+{
+  "schema_version": 1,
+  "release_maturity": "v0.3.2-alpha (7-Body Express & Cinema Release)",
+  "status_legend": {
+    "yes": "Verified with published artifact or offline check",
+    "partial": "Partial/upstream hardware report or architectural evidence; full Studio conformance bundle pending",
+    "no": "Not yet verified with untouched camera originals",
+    "blocked": "Blocked by hardware readout timing or policy",
+    "na": "Not applicable in OpenGate Studio"
+  },
+  "dimensions": [
+    "byte_verified",
+    "emulator_verified",
+    "hardware_recorded",
+    "clip_xml_validated",
+    "gyroflow_verified",
+    "catalyst_verified",
+    "nle_verified",
+    "playback_verified",
+    "long_take_verified",
+    "field_ready"
+  ],
+  "bodies": {
+    "zve1_202": {
+      "camera": "Sony ZV-E1",
+      "model_id": "ZV-E1",
+      "firmware": "2.02",
+      "version_txt": "32000_08.2025101101",
+      "helper_count": 66
+    },
+    "a7s3_501": {
+      "camera": "Sony a7S III",
+      "model_id": "ILCE-7SM3",
+      "firmware": "5.01",
+      "version_txt": "39183_16.2026041504",
+      "helper_count": 55
+    },
+    "fx3_702": {
+      "camera": "Sony FX3",
+      "model_id": "ILME-FX3 (not FX3A)",
+      "firmware": "7.02",
+      "version_txt": "39180_21.2025122503",
+      "helper_count": 55
+    },
+    "fx3a_200": {
+      "camera": "Sony FX3A",
+      "model_id": "ILME-FX3A",
+      "firmware": "2.00",
+      "version_txt": "39181_03.2025080201",
+      "helper_count": 41
+    },
+    "a6700_200": {
+      "camera": "Sony a6700",
+      "model_id": "ILCE-6700",
+      "firmware": "2.00",
+      "version_txt": "32001_06.2025052401",
+      "helper_count": 19
+    },
+    "a7c_203": {
+      "camera": "Sony a7C",
+      "model_id": "ILCE-7C",
+      "firmware": "2.03",
+      "version_txt": "39119_08.2026013101",
+      "helper_count": 18
+    },
+    "zve10_203": {
+      "camera": "Sony ZV-E10",
+      "model_id": "ZV-E10",
+      "firmware": "2.03",
+      "version_txt": "30110_06.2026060501",
+      "helper_count": 8
+    }
+  },
+  "profiles": [
+    {
+      "id": "safe_daily_3x2",
+      "label": "Safe Daily 3:2 (Recommended)",
+      "tier": "recommended",
+      "packs": ["core_open_gate", "mp4_3x2", "screen_3x2"],
+      "fps": "23.98p / 25p (PAL) / 29.97p",
+      "notes": "Smallest volatile RAM footprint; 23.98p open-gate core is hardware-reported across ZV-E1 (PR #8), a7S III (#3/#7), and FX3 (#5/#10)."
+    },
+    {
+      "id": "hfr_fallback_daily",
+      "label": "HFR Auto-Fallback Dual-Aspect (Track 1)",
+      "tier": "experimental",
+      "packs": ["core_open_gate", "hfr_fallback"],
+      "fps": "3:2 <=30p + automatic 16:9 at 50p/60p/120p",
+      "notes": "Replaces mp4_3x2/screen_3x2/hdmi32 so 50p/60p/120p switches fall back cleanly to 16:9 instead of crashing; Unicorn AArch64 verified, awaiting hardware capture proof."
+    },
+    {
+      "id": "experimental_packs",
+      "label": "Experimental Extension & Codec Packs",
+      "tier": "experimental",
+      "packs": [
+        "hdmi32",
+        "hdmi32_pro",
+        "desqueeze_osd",
+        "anamorphic_17_18x",
+        "nr_off",
+        "high_bitrate",
+        "high_bitrate_30p",
+        "xavc_si",
+        "v60_cardspeed",
+        "pal25_hevc",
+        "pal25_hevc_422",
+        "burst_zv",
+        "shutter_angle",
+        "cine_ei",
+        "fhd60_3x2",
+        "fx3_playback",
+        "zv_ftp_ram",
+        "wildcard_menu"
+      ],
+      "fps": "23.98p / 25p / 29.97p (plus experimental 50p/60p 1920x1280 for fhd60_3x2)",
+      "notes": "Offline byte-verified, ELF reloc-guarded, and Unicorn AArch64 emulator-verified; treat as experimental until untouched original clips and sustained soak reports are published. NEVER hot-swap SD/CFexpress cards while RAM patches are active (a7cii #9)."
+    }
+  ],
+  "entries": [
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "core_open_gate + screen_3x2",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "yes",
+        "clip_xml_validated": "yes",
+        "gyroflow_verified": "yes",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "23.98p (C6433-C6436) + fresh v0.2.0-alpha untouched C6438 (V19 511e8afe) + SteadyShot Active/Dynamic Active hardware-confirmed; live USB preflight/apply/dump/putback/check verified, 0xe40e readout 12.336 ms, Gyroflow v1.7.1 verified (docs/conformance/zve1_202)."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "mp4_3x2",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "yes",
+        "clip_xml_validated": "yes",
+        "gyroflow_verified": "yes",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Untouched 3840x2560 camera original C6438.MP4 + C6438M01.XML recorded under V19 (511e8afe, NrtMetaWrapper::Init 0x238108): native VPRF 3:2, complete non-truncated embedded (2172 B) & sidecar (2173 B) NRT XML without repair-nrt-xml, 528 KLV rtmd samples (0.0 ms drift, 0xe40e readout 12.336 ms), Gyroflow v1.7.1 verified (docs/conformance/zve1_202)."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "25p / 29.97p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "core_open_gate + mp4_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Dual NTSC/PAL MULTI_REC and rate-code-2 tables Unicorn-verified; awaiting hardware test."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "hdmi32",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "16 cpapp-b.bin words verified offline; awaiting external monitor hardware check."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p / 25p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "high_bitrate",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "200M/300M Long-GOP profile overlay Unicorn-verified; awaiting sustained card/thermal soak."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC S-I 4K",
+      "pack": "xavc_si",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Orthogonal XAVC S-I delta + dual-core row split Unicorn-verified; awaiting hardware test."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "23.98p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "core_open_gate + screen_3x2",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "yes",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "23.98p + 4:3 LCD ratio/C3 cycle hardware-confirmed; untouched conformance bundle pending."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "23.98p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "mp4_3x2",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "partial",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "rtmd track independence verified in Ghidra; synthetic clip checks pass; end-to-end Gyroflow/Catalyst/NLE proof on untouched originals pending."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "25p / 29.97p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "core_open_gate + mp4_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Dual NTSC/PAL MULTI_REC and rate-code-2 tables Unicorn-verified; awaiting hardware test."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "hdmi32",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "28 cpapp-b.bin words verified offline; awaiting external monitor hardware check."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "23.98p / 25p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "high_bitrate",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "200M/300M Long-GOP profile overlay Unicorn-verified; awaiting sustained card/thermal soak."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC S-I 4K",
+      "pack": "xavc_si",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Orthogonal XAVC S-I delta + dual-core row split Unicorn-verified; awaiting hardware test."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p (PAL)",
+      "codec": "XAVC HS / S 4K",
+      "pack": "core_open_gate + screen_3x2",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "yes",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "23.98p, PAL 25p (0x820), and 4:3 LCD/De-Squeeze hardware-confirmed; in-camera playback freezes without fx3_playback."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p (PAL)",
+      "codec": "XAVC HS / S 4K",
+      "pack": "mp4_3x2",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "partial",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "rtmd track independence verified in Ghidra; synthetic clip checks pass; end-to-end Gyroflow/Catalyst/NLE proof on untouched originals pending."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "29.97p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "core_open_gate + mp4_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Rate-code-2 29.97p tables Unicorn-verified; awaiting hardware test."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "hdmi32",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "18 cpapp-b.bin words verified offline; recommended way to run anamorphic de-squeeze while keeping Sony AF active."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p",
+      "codec": "XAVC HS / S 4K",
+      "pack": "high_bitrate",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "200M/300M Long-GOP profile overlay Unicorn-verified; awaiting sustained card/thermal soak."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC S-I 4K",
+      "pack": "xavc_si",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Orthogonal XAVC S-I delta + dual-core row split Unicorn-verified; awaiting hardware test."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "Playback",
+      "pack": "fx3_playback",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "na",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Disabled by default (P29/P30 avdec8k_fx3_v1). Untested on hardware."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p / 25p / 29.97p (50p/60p/120p -> 16:9)",
+      "codec": "XAVC HS / S / S-I 4K",
+      "pack": "hfr_fallback",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 1 (R16/R19): seamless 3:2 <=30p with automatic 16:9 fallback at 50p/60p/120p; mutually exclusive with mp4_3x2/screen_3x2/hdmi32/fhd60_3x2."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "29.97p",
+      "codec": "XAVC HS / S 4K Long-GOP",
+      "pack": "high_bitrate_30p",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 2 (T19/T20): upgrades 13 rc=2 29.97p Long-GOP profiles to 200M/300M while preserving 102910 15.50M stock."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "50p / 59.94p",
+      "codec": "XAVC HS / S HD (1920x1280 3:2)",
+      "pack": "fhd60_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 3 standalone (K5/K16/K29/K19): experimental 1920x1280 3:2 via 0x0ae0 -> sensor col 2; untried on physical hardware."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC S-I / S / HS / Live View",
+      "pack": "v60_cardspeed / pal25_hevc / pal25_hevc_422 / nr_off / desqueeze_osd / anamorphic_17_18x / hdmi32_pro / burst_zv",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Unicorn AArch64 + reloc_guard verified optional extension packs (M19, Y19, J19 VPC 2->7 HEVC 4:2:2, N16, D16, X16, P16, G16); awaiting hardware capture proof."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "Service / Menu",
+      "codec": "FTP / Operation Customize",
+      "pack": "zv_ftp_ram / wildcard_menu",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "na",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Zprobe read-only gate + Z19 (11 FTP PID slots via COW mprotect) + Z20 (Stage-1/Stage-2 cloned MENU_TABLE slot 17); RAM-only, battery pull restores stock."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "Movie / S&Q (23.98p..119.88p)",
+      "codec": "Synthetic Shutter Angle (C1)",
+      "pack": "shutter_angle",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "na",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "A18 read-only + A19/A20 volatile-RAM synthetic Shutter Angle engine (19 angles 360..5.6 deg, C1 toggle, live OSD; 0x017d2000..0x017d4000, .bss 0x09691f00); Unicorn-verified."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p / 25p / 29.97p / 50p / 60p",
+      "codec": "Cine EI / Quick (800/12800)",
+      "pack": "cine_ei",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "na",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "E18 read-only + E19/E20 Cine EI / Quick + Base ISO 800/12800 volatile-RAM unlock + BK4 <= 1 persistence clamp (0x017d4000..0x017d5000, .bss 0x09691e00); Unicorn-verified."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "23.98p / 25p / 29.97p (50p/60p/120p -> 16:9)",
+      "codec": "XAVC HS / S / S-I 4K",
+      "pack": "hfr_fallback",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 1 (R16/R19): seamless 3:2 <=30p with automatic 16:9 fallback at 50p/60p/120p; mutually exclusive with mp4_3x2/screen_3x2/hdmi32/fhd60_3x2."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "29.97p",
+      "codec": "XAVC HS / S 4K Long-GOP",
+      "pack": "high_bitrate_30p",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 2 (T19/T20): upgrades 13 rc=2 29.97p Long-GOP profiles to 200M/300M while preserving 102910 15.50M stock."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "50p / 59.94p",
+      "codec": "XAVC HS / S HD (1920x1280 3:2)",
+      "pack": "fhd60_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 3 standalone (K5/K16/K29/K19): experimental 1920x1280 3:2 via 0x0ae0 -> sensor col 2; untried on physical hardware."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S / S-I",
+      "pack": "v60_cardspeed / pal25_hevc / pal25_hevc_422 / nr_off / desqueeze_osd / anamorphic_17_18x / hdmi32_pro / wildcard_menu",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "a7S III #3/#7 hardware-confirmed core 3:2 (note power-switch resets CP RAM); Phase-1/3 extension packs (M19/Y19/J19/N16/D16/X16/P16) + Zprobe/Z20 slot-18 wildcard Unicorn & reloc_guard verified, awaiting HW capture."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p / 29.97p (50p/60p/120p -> 16:9)",
+      "codec": "XAVC HS / S / S-I 4K",
+      "pack": "hfr_fallback",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 1 (R16/R19): seamless 3:2 <=30p with automatic 16:9 fallback at 50p/60p/120p; mutually exclusive with mp4_3x2/screen_3x2/hdmi32/fhd60_3x2."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "29.97p",
+      "codec": "XAVC HS / S 4K Long-GOP",
+      "pack": "high_bitrate_30p",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 2 (T19/T20): upgrades 13 rc=2 29.97p Long-GOP profiles to 200M/300M while preserving 102910 15.50M stock."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "50p / 59.94p",
+      "codec": "XAVC HS / S HD (1920x1280 3:2)",
+      "pack": "fhd60_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Track 3 standalone (K5/K16/K29/K19): experimental 1920x1280 3:2 via 0x0ae0 -> sensor col 2; untried on physical hardware."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S / S-I",
+      "pack": "v60_cardspeed / pal25_hevc / pal25_hevc_422 / nr_off / desqueeze_osd / anamorphic_17_18x / hdmi32_pro / wildcard_menu",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "FX3 #5/#10 community hardware-confirmed core 3:2; Phase-1/3 extension packs (M19/Y19/J19/N16/D16/X16/P16) + Zprobe/Z20 slot-12 wildcard Unicorn & reloc_guard verified, awaiting HW capture."
+    },
+    {
+      "body_id": "zve1_202 / fx3_702 / a7s3_501",
+      "firmware": "2.02 / 7.02 / 5.01",
+      "fps": "23.98p (4224x2816 11:10 crop)",
+      "codec": "Any",
+      "pack": "dmm7slot + ogh2816 (4224x2816)",
+      "tier": "blocked",
+      "evidence": {
+        "byte_verified": "blocked",
+        "emulator_verified": "blocked",
+        "hardware_recorded": "blocked",
+        "clip_xml_validated": "blocked",
+        "gyroflow_verified": "blocked",
+        "catalyst_verified": "blocked",
+        "nle_verified": "blocked",
+        "playback_verified": "blocked",
+        "long_take_verified": "blocked",
+        "field_ready": "blocked"
+      },
+      "notes": "Blocked from release (quarantined in src/research_4224/): freezes Movie-mode entry on ZV-E1 (#13/#14) and FX3 (#11) via 0x1b42000-0x219bfff dmm_work slab conflict while H5+L16+L19 works without dmm7slot/ogh2816."
+    },
+    {
+      "body_id": "zve1_202 / a7s3_501 / fx3_702",
+      "firmware": "2.02 / 5.01 / 7.02",
+      "fps": "50p / 60p / 120p (4K 3840x2560)",
+      "codec": "Any",
+      "pack": "mp4_3x2 / core_open_gate without hfr_fallback",
+      "tier": "blocked",
+      "evidence": {
+        "byte_verified": "blocked",
+        "emulator_verified": "blocked",
+        "hardware_recorded": "blocked",
+        "clip_xml_validated": "blocked",
+        "gyroflow_verified": "blocked",
+        "catalyst_verified": "blocked",
+        "nle_verified": "blocked",
+        "playback_verified": "blocked",
+        "long_take_verified": "blocked",
+        "field_ready": "blocked"
+      },
+      "notes": "Blocked by IMX510 12.1MP readout/timing ceiling (~16.68 ms 60p budget vs full-height readout); only binned 1920x1280 col 2 (fhd60_3x2) fits 50p/60p."
+    },
+    {
+      "body_id": "fx3a_200",
+      "firmware": "2.00",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S / S-I 4K",
+      "pack": "core_open_gate + mp4_3x2 + screen_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "ILME-FX3A 2.00 (39181_03.2025080201): 41 Studio .so helpers across 11 packs + Safe Daily/Cinema Full fused presets; av-cam identical to FX3 7.02 with verified libmpr/cpapp deltas, ready for first HW test."
+    },
+    {
+      "body_id": "fx3a_200",
+      "firmware": "2.00",
+      "fps": "23.98p-120p",
+      "codec": "HFR / High-Bitrate / V60 / NR Off / HDMI / 2K 60p",
+      "pack": "hdmi32 / high_bitrate / high_bitrate_30p / xavc_si / hfr_fallback / fhd60_3x2 / v60_cardspeed / nr_off",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "FX3A 2.00 full Studio extension suite (L5..T20, R16..K20, Q19/F19); Capstone & clean-room byte-verified offline, awaiting hardware clips."
+    },
+    {
+      "body_id": "a6700_200",
+      "firmware": "2.00",
+      "fps": "23.98p / 25p / 29.97p / 50p (PAL)",
+      "codec": "XAVC HS / S / S-I 4K",
+      "pack": "core_open_gate + mp4_3x2 + screen_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "ILCE-6700 2.00 (32001_06.2025052401): 5952x3968 APS-C 3:2 -> 3840x2560 across 5 sensor modes, DMM WB growth, LCD fill & AF frames, PAL 50p UseCore=2 + Safe Daily Q19/Q20, awaiting HW test."
+    },
+    {
+      "body_id": "a6700_200",
+      "firmware": "2.00",
+      "fps": "23.98p / 25p / 29.97p / 50p (PAL)",
+      "codec": "XAVC S-I / Live View",
+      "pack": "v60_cardspeed / nr_off",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "a6700 2.00 M19/M20 V60 card-speed unlock + N16/N17 Spatial/Temporal NR Off verified offline, awaiting hardware test."
+    },
+    {
+      "body_id": "a7c_203",
+      "firmware": "2.03",
+      "fps": "23.98p",
+      "codec": "XAVC S 4K 100M",
+      "pack": "core_open_gate",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "BIONZ X CXD90045 ARM32 Kit v4 DFE-matched full 6000x4000 3:2 (ogdfe_a7c_v5 L5/L6: D=+624 lines, NTSC/PAL T14 auto-detect) squeezed into 3840x2160, plus anamorphic_3x2 (V19/V20: tkhd 3240x2160, VPRF SAR 27:32, XML 3:2, rtmd preserved, default ON), screen_3x2 (S16/S17: LCD 640x428 & EVF 1024x684 3:2 live view + AF boxes, HDMI clean, default ON), and optional dfe_diag_guard (S1/S2), movie_nr_off (M1/M2), and scinetone_gamma (C1/C2)."
+    },
+    {
+      "body_id": "a7c_203",
+      "firmware": "2.03",
+      "fps": "23.98p",
+      "codec": "XAVC S 4K 100M",
+      "pack": "raster_2560",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Experimental L16+L19/L20+L17 square-pixel 3840x2560 raster + av-cam DDR tables; awaiting hardware test."
+    },
+    {
+      "body_id": "zve10_203",
+      "firmware": "2.03",
+      "fps": "23.98p",
+      "codec": "XAVC S 4K 100M",
+      "pack": "core_open_gate",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "BIONZ X CXD90045 ARM32 L5/L6: 6000x4000 full-height sensor readout squeezed into 3840x2160 container (1.185x post vertical de-squeeze)."
+    },
+    {
+      "body_id": "zve10_203",
+      "firmware": "2.03",
+      "fps": "23.98p",
+      "codec": "XAVC S 4K 100M",
+      "pack": "raster_2560",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Experimental L16+L19/L20+L17 square-pixel 3840x2560 raster + av-cam DDR tables; awaiting hardware test."
+    },
+    {
+      "body_id": "a7iv_602",
+      "firmware": "6.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "Clip Inspector Only",
+      "pack": "Upstream a7iv-open-gate-test",
+      "tier": "external",
+      "evidence": {
+        "byte_verified": "na",
+        "emulator_verified": "na",
+        "hardware_recorded": "na",
+        "clip_xml_validated": "partial",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "na",
+        "field_ready": "na"
+      },
+      "notes": "Studio inspects a7 IV 3840x2560 and 5760x3840 clips; patching remains in upstream a7iv-open-gate-test."
+    },
+    {
+      "body_id": "zve10m2_102",
+      "firmware": "1.02",
+      "fps": "Research",
+      "codec": "IMX571",
+      "pack": "Upstream zve10m2-open-gate-test",
+      "tier": "external",
+      "evidence": {
+        "byte_verified": "no",
+        "emulator_verified": "no",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "na",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "ZV-E10 II 1.02 sensor-mode/recorder research readiness tracked separately outside Studio."
+    }
+  ]
+}

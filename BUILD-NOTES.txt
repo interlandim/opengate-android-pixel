@@ -1,0 +1,40 @@
+OpenGate Studio 0.3.2 + A7S III pixel fix — local build, December 13, 2026
+
+Based on the published v0.3.2-alpha source. Original interface, presets,
+USB implementation and existing camera payloads retained. Added only A7S III
+5.01 ddxbase support, checkbox wiring, restore wiring and local-build metadata.
+Pixel support backported from upstream 306f69d8ab398b1e31315c2b9135e5e9ac40fac4.
+
+USING THE OPTION
+Choose a7S III 5.01, open Advanced & Logs, and tick Dead/Hot-Pixel Fix.
+Choose your preset and apply: the pixel fix is included in that run. The same
+checkbox includes its restore in Putback. The checkbox starts OFF. This adds
+no FX2 support. Verify actual firmware 5.01 before any live camera action.
+
+INSTALLATION
+Android 9 or later. This is locally debug-signed, not signed by the original
+author. Android may refuse installation over the original app because the
+signatures differ; replacing it requires uninstalling the original app first,
+which removes that app's local settings/data. Export any wanted logs first.
+No app was installed or removed during this build.
+
+EVIDENCE AND LIMITS
+APK compiled successfully; 11 Android unit tests passed; 6 Python Android
+companion tests passed; runtime self-test passed. Both preset combinations
+with ddxbase passed simulated express apply and restore, and unselected
+presets retain original plans. Finished APK signature verifies; its DEX
+contains the checkbox label and its embedded kit contains all four
+hash-matching A7S III pixel helpers plus the combined apply/restore manifest.
+
+No phone install, UI interaction on an Android device, or physical-camera test
+was performed. This uses Studio's upstream 44-word pixel patch, not the
+39-word Mac patch tested earlier. Simulation is not hardware validation.
+
+CREDITS AND SOURCE
+Based on OpenGate Studio by Jeromy Kovatana, GPL-3.0-or-later;
+https://github.com/jeromykovatana/opengate-studio
+Based on Arcane Lantern research: https://github.com/ArcaneLantern
+Pixel fix: Maximapple. Sony-PMCA-RE: ma1co. Additional authors and licenses
+are preserved in source/THIRD_PARTY_NOTICES.md and the app's legal notices.
+Source is supplied in OpenGate-Studio-Pixel-source.zip; see LOCAL-CHANGES.txt.
+This custom build is not an official release or endorsement by those authors.

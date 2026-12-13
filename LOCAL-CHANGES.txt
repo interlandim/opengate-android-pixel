@@ -1,0 +1,4 @@
+Based on OpenGate Studio v0.3.2-alpha (GPL-3.0-or-later), with A7S III-only ddxbase backport from upstream commit 306f69d8ab398b1e31315c2b9135e5e9ac40fac4.
+Credits: Jeromy Kovatana, Arcane Lantern https://github.com/ArcaneLantern, Maximapple (pixel fix), ma1co (Sony-PMCA-RE), and contributors in THIRD_PARTY_NOTICES.md.
+Existing presets, USB code, original payloads and firmware guards retained. Added opt-in pixel checkbox to combined apply/putback; new upstream pinned 44-word A7S III helpers. This differs from the 39-word Mac patch previously tested. No camera test performed for this build.
+Version metadata and About legal text identify this local build. Source and notices included.

@@ -1,0 +1,1598 @@
+#!/usr/bin/env python3
+"""Generate C headers for a7S III 5.01 (a7s3_501) volatile RAM packs and s3read_v9.
+
+Generates:
+  - expected_sites_ogsq_s3_v6.h            (L5/L6: 0x8c0 + 0x820 MULTI_REC NTSC/PAL, 40 cp_sites + 2 stored records)
+  - expected_mp_ogfile2560_hs_s_s3_v3.h    (V19/V20: 23.98p/25p/29.97p 149 av-cam + 12 libmpr incl. mp4_3x2 = 161 sites)
+  - expected_mp_ogfile2560_hs_s_s3_nometa.h (L19/L20: 23.98p/25p/29.97p fallback 149 av-cam + 4 libmpr = 153 sites)
+  - expected_words_hdmi32_s3_501.h         (H16/H17: 28 aligned 4-byte ram_word entries + 15 guards)
+  - expected_mp_og_highbitrate_s3_501.h    (B19/B20: 108 av-cam sites + 54 av guards + 1 libmpr ELF magic guard)
+  - expected_mp_og_xavcsi_addon_s3_501.h   (I19/I20: 62 orthogonal XAVC S-I 23.98p/25p/29.97p delta sites)
+  - s3_expected.h, s3_expected.json        (s3read_v9: 25 cp_sites, 12 lm_sites, 101 av_sites)
+
+Enforces cross-pack disjointness so no kind==0 guard in V19/L19/B19/I19 overlaps any kind==1 site across V19/L19/B19/I19.
+"""
+import hashlib
+import json
+import os
+import struct
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STUDIO_ROOT = HERE.parents[1]
+WORKSPACE_ROOT = STUDIO_ROOT.parent
+
+FW_DIR = Path(os.environ.get("SONY_FW_DIR", str(WORKSPACE_ROOT / "firmwares/a7siii/ghidra_targets")))
+DESIGNS_DIR = Path(os.environ.get("STUDIO_DESIGNS_DIR", str(STUDIO_ROOT / "designs")))
+UPSTREAM_DESIGNS_DIR = DESIGNS_DIR
+
+BASE = 0x108000
+LABEL = "s3read_v9"
+CP_LO, CP_HI = 0xC0000, 0x2100000
+AVCAM_PHYS, AVCAM_RESERVE = 0x401000000, "@0x401000000"
+ID_FILES = {
+    "/libmpr.so": "libmpr.so",
+    "/libsencore.so": "libsencore.so",
+    "/libJiritsu.so": "libJiritsu.so",
+}
+ID_PAGES = (0x128000, 0x4A8000, 0x86D000, 0xB11000)
+DUMP_RANGES = (
+    ("shadow", 0x1019000, 2),
+    ("matrix", 0xF2E000, 3),
+    ("sizetable", 0x13EC000, 1),
+    ("records", 0x1FE0000, 4),
+    ("kprint", 0xE0000, 32),
+    ("bootlog", 0xC0000, 8),
+    ("context", 0x11A3000, 4),
+    ("resizework", 0x11B5000, 1),
+    ("resizestate", 0x13FF000, 4),
+    ("wbuf", 0x119A000, 2),
+    ("display", 0x1E4000, 1),
+    ("frametab", 0xD4D000, 1),
+    ("paneltype", 0x14B9000, 1),
+)
+DESC, UNIT, CLIP, COMB = 0x38393C + 0xA02C, 0x38389C + 0xA02C, 0x38BBDC, 0x2D32B8 + 0x1150
+NDESC, PROFILES = 689, ((0x39BCCC + 0xA02C, 373), (0x3B32CC + 0xA02C, 316))
+
+
+def scan_rate30_longgop(av: bytes, existing_av: set[int]) -> tuple[list[tuple[int, bytes, bytes]], list[tuple[int, bytes]]]:
+    """Build av-cam 29.97p (rate code 2) Long-GOP descriptors/profiles and key guards."""
+    prof_off: dict[int, int] = {}
+    for pbase, pcnt in PROFILES:
+        for i in range(pcnt):
+            prof_off[struct.unpack_from("<I", av, pbase + i * 0x100 + 0x20)[0]] = pbase + i * 0x100
+    fams = ((0xE, {(0, 1), (1, 1)}), (4, {(0, 0), (1, 1)}))
+    new_sites: list[tuple[int, bytes, bytes]] = []
+    new_guards: list[tuple[int, bytes]] = []
+    seen_prof: set[int] = set()
+    w, h0, h1 = 3840, 2160, 2560
+    old_h, new_h = struct.pack("<H", h0), struct.pack("<H", h1)
+    old_hi, new_hi = struct.pack("<I", h0), struct.pack("<I", h1)
+    for codec, groups in fams:
+        for k in range(NDESC):
+            o = DESC + k * 0x90
+            codecid, infr, codfr, _f0c, _cls, chroma, bitl = struct.unpack_from("<7I", av, o)
+            if codecid != codec or infr != 0 or codfr != 2 or (chroma, bitl) not in groups:
+                continue
+            if struct.unpack_from("<HH", av, o + 0x7E) != (w, h0):
+                continue
+            key = struct.unpack_from("<I", av, o + 0x28)[0]
+            assert (o + 0x80) not in existing_av and av[o + 0x80:o + 0x82] == old_h
+            new_sites.append((o + 0x80, old_h, new_h))
+            new_guards.append((o + 0x28, av[o + 0x28:o + 0x2C]))
+            if key in seen_prof:
+                continue
+            seen_prof.add(key)
+            po = prof_off[key]
+            assert struct.unpack_from("<HH", av, po + 4) == (w, h0) and struct.unpack_from("<II", av, po + 0x34) == (w, h0)
+            assert struct.unpack_from("<H", av, po + 0x56)[0] == 0
+            new_sites.append((po + 6, old_h, new_h))
+            new_sites.append((po + 0x38, old_hi, new_hi))
+            if struct.unpack_from("<HH", av, po + 0x8A) == (w, h0):
+                new_sites.append((po + 0x8C, old_h, new_h))
+    assert len(new_sites) == 48, f"Expected 48 rate-2 Long-GOP sites, got {len(new_sites)}"
+    return new_sites, new_guards
+
+
+def emit_multi_rec_sites(cp: bytes, design_name: str, header_name: str, rec_size: int = 0x15C) -> tuple[str, int, int, list[str]]:
+    d = json.loads((DESIGNS_DIR / f"{design_name}.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"] == hashlib.sha256(cp).hexdigest() and d["record_size"] == rec_size
+    sites = sorted((int(p["addr"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])) for p in d["patches"])
+    assert len(sites) == 40
+    cp_end = BASE + len(cp)
+    out = [
+        f"/* Generated by src/a7s3_501/gen_s3_packs.py from designs/{design_name}.json (a7S III 5.01). Do not edit. */",
+        f"/* {len(sites)} sites, {sum(len(o) for _, o, _ in sites)} bytes, MULTI_REC ({', '.join(d['mode_ids'])}). */",
+    ]
+    rows = []
+    for k, (a, old, new) in enumerate(sites):
+        assert len(old) == len(new) and old != new and cp[a - BASE:a - BASE + len(old)] == old
+        lo, hi = a & ~63, (a + len(old) + 63) & ~63
+        assert hi - lo <= 4096 and 0xB11000 <= lo and hi <= cp_end
+        out.append(f"static const u8 site{k}_old[{len(old)}] = {{ {hx(old)} }};")
+        out.append(f"static const u8 site{k}_new[{len(new)}] = {{ {hx(new)} }};")
+        rows.append(f"    {{ 0x{a:x}, {len(old)}, site{k}_old, site{k}_new, 0, 0 }},")
+    assert all(a + len(o) <= b for (a, o, _), (b, _, _) in zip(sites, sites[1:])), "sites overlap"
+
+    modes = sorted(int(m, 16) for m in d["stored_records"])
+    assert [hex(m) for m in modes] == d["mode_ids"]
+    offs: list[int] | None = None
+    stock_m: list[list[bytes]] = []
+    new_m: list[list[bytes]] = []
+    for m in modes:
+        sr = d["stored_records"][hex(m)]
+        o = [int(x, 16) for x in sr["offsets_that_differ"]]
+        assert offs is None or o == offs
+        offs = o
+        st_v, nw_v = [], []
+        for v in ("ntsc", "pal"):
+            s, n = bytes.fromhex(sr[v]["stock"]), bytes.fromhex(sr[v]["design"])
+            assert len(s) == len(n) == rec_size and s[6] == s[7] == 1 and n[6:8] == bytes((16, 19))
+            assert all(s[i] == n[i] for i in range(rec_size) if i not in o)
+            st_v.append(bytes(s[i] for i in o))
+            nw_v.append(bytes(n[i] for i in o))
+        assert len(set(st_v + nw_v)) == 4, f"Mode {m:#x} variants not all distinct"
+        stock_m.append(st_v)
+        new_m.append(nw_v)
+    assert offs is not None and offs[:2] == [6, 7] and 2 < len(offs) <= 128
+    arr = lambda tbl: "{ " + ", ".join("{ " + ", ".join(f"{{ {hx(v)} }}" for v in row) + " }" for row in tbl) + " }"
+    out += [
+        "#define MULTI_REC 1",
+        f"#define N_RECS {len(modes)}",
+        "#define REC_VARIANTS 2",
+        '#define REC_VARIANTS_TEXT "NTSC 60 Hz or PAL 50 Hz"',
+        f"#define REC_BYTES {len(offs)}",
+        'static const u32 rec_modes[N_RECS] = { ' + ", ".join(f"0x{m:x}" for m in modes) + " };",
+        'static const char *const rec_mode_text[N_RECS] = { ' + ", ".join(f'"{m:#x}"' for m in modes) + " };",
+        'static const char *const rec_variant_name[REC_VARIANTS] = { "NTSC (60 Hz)", "PAL (50 Hz)" };',
+        f"static const unsigned short rec_offs[REC_BYTES] = {{ {', '.join(f'0x{k:x}' for k in offs)} }};",
+        f"static const u8 rec_stock[N_RECS][REC_VARIANTS][REC_BYTES] = {arr(stock_m)};",
+        f"static const u8 rec_new[N_RECS][REC_VARIANTS][REC_BYTES] = {arr(new_m)};",
+        f'#define SITES_TEXT "{len(sites)}"',
+        f'#define ALL_TEXT "{len(sites) + len(modes)}"',
+        "struct cp_site { u64 address; u32 length; const u8 *stock; const u8 *changed; const unsigned short *offs; u32 noffs; };",
+        "static const struct cp_site cp_sites[] = {",
+        *rows,
+        "};",
+    ]
+    write_utf8_lf(HERE / header_name, "\n".join(out) + "\n")
+    return header_name, len(sites), len(offs), [hex(m) for m in modes]
+
+
+def hx(b: bytes) -> str:
+    return ", ".join(f"0x{x:02x}" for x in b)
+
+
+def c_bytes(b: bytes) -> str:
+    return "{" + ",".join(str(x) for x in b) + "}"
+
+
+def h16(b: bytes) -> str:
+    return hx(b.ljust(16, b"\x00"))
+
+
+def check_libmpr_pt_load0(lm: bytes, entries: list[tuple[int, int, bytes, bytes]]) -> None:
+    phoff = struct.unpack_from("<Q", lm, 0x20)[0]
+    phentsize, phnum = struct.unpack_from("<HH", lm, 0x36)
+    load0 = next(
+        struct.unpack_from("<IIQQQQQQ", lm, phoff + k * phentsize)
+        for k in range(phnum)
+        if struct.unpack_from("<I", lm, phoff + k * phentsize)[0] == 1
+    )
+    assert load0[2] == 0 and load0[3] == 0
+    max_end = max(a + len(o) for a, _, o, _ in entries)
+    assert max_end <= load0[5], f"libmpr.so entry 0x{max_end:x} exceeds PT_LOAD[0] filesz 0x{load0[5]:x}"
+
+
+def load_mp_pack_v19(av: bytes, lm: bytes, include_mp4: bool = True) -> dict:
+    v1 = json.loads((UPSTREAM_DESIGNS_DIR / "ogfile2560_hs_s_s3_v1.json").read_text(encoding="utf8"))
+    mp4 = json.loads((DESIGNS_DIR / "mp4_3x2_s3_501.json").read_text(encoding="utf8"))
+    assert v1["artifact_sha256"] == {"libmpr.so": hashlib.sha256(lm).hexdigest(), "av-cam.bin": hashlib.sha256(av).hexdigest()}
+    assert mp4["artifact_sha256"]["libmpr.so"] == hashlib.sha256(lm).hexdigest()
+    assert not any(p["code"] for p in v1["patches"])
+
+    sites: dict[str, list[tuple[int, bytes, bytes]]] = {"av-cam.bin": [], "libmpr.so": []}
+    for p in v1["patches"]:
+        off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        src = av if p["binary"] == "av-cam.bin" else lm
+        assert len(old) == len(new) <= 16 and old != new and src[off:off + len(old)] == old
+        sites[p["binary"]].append((off, old, new))
+
+    existing_av = {off for off, _, _ in sites["av-cam.bin"]}
+    r30_sites, r30_guards = scan_rate30_longgop(av, existing_av)
+    sites["av-cam.bin"].extend(r30_sites)
+
+    if include_mp4:
+        v1_lm_offs = {off for off, _, _ in sites["libmpr.so"]}
+        for p in mp4["patches"]:
+            assert p["binary"] == "libmpr.so"
+            off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+            assert off not in v1_lm_offs
+            assert len(old) == len(new) <= 16 and old != new and lm[off:off + len(old)] == old
+            sites["libmpr.so"].append((off, old, new))
+        assert len(sites["libmpr.so"]) == 12
+    else:
+        assert len(sites["libmpr.so"]) == 4
+
+    assert len(sites["av-cam.bin"]) == 149
+
+    g_av: list[tuple[int, bytes]] = [
+        (UNIT + 0x20, av[UNIT + 0x20:UNIT + 0x30]),
+        (CLIP + 0x50, av[CLIP + 0x50:CLIP + 0x60]),
+    ]
+    assert struct.unpack("<4I", g_av[0][1]) == (0x486, 0x474, 0x477, 0x47A)
+    assert struct.unpack("<4I", g_av[1][1]) == (1, 3840, 2160, 23)
+    for x in v1["descriptors"]:
+        o = DESC + x["descriptor"] * 0x90 + 0x28
+        assert struct.unpack_from("<I", av, o)[0] == x["profile_key"]
+        g_av.append((o, av[o:o + 4]))
+    g_av.extend(r30_guards)
+
+    g_lm: list[tuple[int, bytes]] = []
+    seen_lm_guards: set[int] = set()
+    if include_mp4:
+        for g in mp4["guards"]:
+            assert g["binary"] == "libmpr.so"
+            off, bs = int(g["file_off"], 16), bytes.fromhex(g["bytes"])
+            assert 0 < len(bs) <= 16 and lm[off:off + len(bs)] == bs
+            if off not in seen_lm_guards:
+                g_lm.append((off, bs))
+                seen_lm_guards.add(off)
+    else:
+        g_lm.append((0, lm[:16]))
+        seen_lm_guards.add(0)
+    for p in v1["patches"]:
+        if p["binary"] == "libmpr.so":
+            off = int(p["file_off"], 16)
+            assert (off - 6 - COMB) % 0x18 == 0 and struct.unpack_from("<H", lm, off - 2)[0] == 3840
+            g_off = off - 6
+            if g_off not in seen_lm_guards:
+                g_lm.append((g_off, lm[g_off:off]))
+                seen_lm_guards.add(g_off)
+
+    return {
+        "name": "ogfile2560_hs_s_s3_v3" if include_mp4 else "ogfile2560_hs_s_s3_nometa",
+        "header": "expected_mp_ogfile2560_hs_s_s3_v3.h" if include_mp4 else "expected_mp_ogfile2560_hs_s_s3_nometa.h",
+        "sites": sites,
+        "guards": {"av-cam.bin": g_av, "libmpr.so": g_lm},
+        "comment": (
+            "Union of 23.98p/25p/29.97p Long-GOP (4 L1-comb + 149 av-cam) and mp4_3x2_s3_501 (8 libmpr)."
+            if include_mp4
+            else "Data-only 23.98p/25p/29.97p Long-GOP fallback (4 L1-comb + 149 av-cam)."
+        ),
+    }
+
+
+def load_mp_pack_b19(av: bytes, lm: bytes) -> dict:
+    hb = json.loads((DESIGNS_DIR / "og_highbitrate_s3_501.json").read_text(encoding="utf8"))
+    assert hb["artifact_sha256"]["av-cam.bin"] == hashlib.sha256(av).hexdigest()
+    sites: dict[str, list[tuple[int, bytes, bytes]]] = {"av-cam.bin": [], "libmpr.so": []}
+    for p in hb["patches"]:
+        assert p["binary"] == "av-cam.bin"
+        off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert len(old) == len(new) <= 16 and old != new and av[off:off + len(old)] == old
+        sites["av-cam.bin"].append((off, old, new))
+    assert len(sites["av-cam.bin"]) == 108
+
+    g_av: list[tuple[int, bytes]] = []
+    for g in hb["guards"]:
+        assert g["binary"] == "av-cam.bin"
+        off, bs = int(g["file_off"], 16), bytes.fromhex(g["bytes"])
+        assert 0 < len(bs) <= 16 and av[off:off + len(bs)] == bs
+        g_av.append((off, bs))
+
+    g_lm = [(0, lm[:16])]
+    return {
+        "name": "og_highbitrate_s3_501",
+        "header": "expected_mp_og_highbitrate_s3_501.h",
+        "sites": sites,
+        "guards": {"av-cam.bin": g_av, "libmpr.so": g_lm},
+        "comment": "High-bitrate Long-GOP (200M/300M) av-cam overlay (108 sites).",
+    }
+
+
+def load_mp_pack_i19(av: bytes, lm: bytes, v19_site_keys: set[tuple[str, int]]) -> dict:
+    si = json.loads((DESIGNS_DIR / "og_xavcsi_s3_501.json").read_text(encoding="utf8"))
+    assert si["artifact_sha256"] == {"libmpr.so": hashlib.sha256(lm).hexdigest(), "av-cam.bin": hashlib.sha256(av).hexdigest()}
+    sites: dict[str, list[tuple[int, bytes, bytes]]] = {"av-cam.bin": [], "libmpr.so": []}
+    for p in si["patches"]:
+        b = p["binary"]
+        off = int(p["file_off"], 16)
+        if (b, off) in v19_site_keys:
+            continue
+        old, new = bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        src = av if b == "av-cam.bin" else lm
+        assert len(old) == len(new) <= 16 and old != new and src[off:off + len(old)] == old
+        sites[b].append((off, old, new))
+    assert len(sites["libmpr.so"]) + len(sites["av-cam.bin"]) == 62
+
+    g_av: list[tuple[int, bytes]] = []
+    g_lm: list[tuple[int, bytes]] = []
+    seen_av: set[int] = set()
+    seen_lm: set[int] = set()
+    for g in si["guards"]:
+        b = g["binary"]
+        off, bs = int(g["file_off"], 16), bytes.fromhex(g["bytes"])
+        src = av if b == "av-cam.bin" else lm
+        assert 0 < len(bs) <= 16 and src[off:off + len(bs)] == bs
+        if b == "av-cam.bin":
+            if off not in seen_av:
+                g_av.append((off, bs))
+                seen_av.add(off)
+        else:
+            if off not in seen_lm:
+                g_lm.append((off, bs))
+                seen_lm.add(off)
+    if 0 not in seen_lm:
+        g_lm.append((0, lm[:16]))
+
+    return {
+        "name": "og_xavcsi_addon_s3_501",
+        "header": "expected_mp_og_xavcsi_addon_s3_501.h",
+        "sites": sites,
+        "guards": {"av-cam.bin": g_av, "libmpr.so": g_lm},
+        "comment": "Orthogonal XAVC S-I 4K All-Intra delta excluding V19 sites (42 sites).",
+    }
+
+
+def trim_cross_pack_guards(packs: list[dict]) -> list[str]:
+    """Ensure no kind==0 guard in any pack overlaps any kind==1 site across all MP packs."""
+    all_sites: list[tuple[str, str, int, int]] = []
+    for pk in packs:
+        for b in ("av-cam.bin", "libmpr.so"):
+            for off, old, _ in pk["sites"][b]:
+                all_sites.append((pk["name"], b, off, off + len(old)))
+
+    notes: list[str] = []
+    for pk in packs:
+        for b in ("av-cam.bin", "libmpr.so"):
+            kept: list[tuple[int, bytes]] = []
+            for goff, gbytes in pk["guards"][b]:
+                gend = goff + len(gbytes)
+                hits = [
+                    (sn, so, se)
+                    for sn, sb, so, se in all_sites
+                    if sb == b and goff < se and so < gend
+                ]
+                if not hits:
+                    kept.append((goff, gbytes))
+                    continue
+                # Trim non-overlapping prefix/suffix pieces if any remain >= 4 bytes, otherwise drop.
+                intervals = [(goff, gend)]
+                for _, so, se in hits:
+                    next_iv = []
+                    for a, z in intervals:
+                        if se <= a or z <= so:
+                            next_iv.append((a, z))
+                        else:
+                            if a < so:
+                                next_iv.append((a, so))
+                            if se < z:
+                                next_iv.append((se, z))
+                    intervals = next_iv
+                kept_pieces = [(a, gbytes[a - goff:z - goff]) for a, z in intervals if z - a >= 4]
+                kept.extend(kept_pieces)
+                notes.append(
+                    f"Filtered/trimmed {pk['name']} {b} guard 0x{goff:x}+{len(gbytes)} overlapping {hits}; kept {len(kept_pieces)} slice(s)"
+                )
+            pk["guards"][b] = kept
+
+    # Strict post-check assertion across all packs
+    for pk in packs:
+        for b in ("av-cam.bin", "libmpr.so"):
+            for goff, gbytes in pk["guards"][b]:
+                gend = goff + len(gbytes)
+                for sn, sb, so, se in all_sites:
+                    assert not (sb == b and goff < se and so < gend), (
+                        f"Cross-pack guard collision: {pk['name']} {b} 0x{goff:x}..0x{gend:x} vs {sn} 0x{so:x}..0x{se:x}"
+                    )
+    return notes
+
+
+def write_utf8_lf(path: Path, text: str) -> None:
+    with open(path, "w", encoding="utf8", newline="\n") as f:
+        f.write(text)
+
+
+def emit_mp_pack(
+    pk: dict,
+    av: bytes,
+    lm: bytes,
+    cross_notes: list[str],
+    *,
+    lm_ordered: bool = False,
+    mp_max_override: int | None = None,
+) -> tuple[str, dict]:
+    tabs: dict[str, list[tuple[int, int, bytes, bytes]]] = {}
+    for b in ("av-cam.bin", "libmpr.so"):
+        entries = [(off, 1, old, new) for off, old, new in pk["sites"][b]] + [
+            (goff, 0, gbytes, b"") for goff, gbytes in pk["guards"][b]
+        ]
+        if not (b == "libmpr.so" and lm_ordered):
+            entries.sort(key=lambda e: (e[0], e[1]))
+        else:
+            # Keep guards first (sorted by off), then preserve explicit site apply order.
+            guards_part = sorted([e for e in entries if e[1] == 0], key=lambda e: e[0])
+            sites_part = [e for e in entries if e[1] == 1]
+            entries = guards_part + sites_part
+        # Verify disjointness across all entries regardless of ordering.
+        by_off = sorted(entries, key=lambda e: (e[0], e[1]))
+        for k in range(len(by_off) - 1):
+            a0, _, o0, _ = by_off[k]
+            a1, _, _, _ = by_off[k + 1]
+            assert a0 + len(o0) <= a1, f"{pk['name']} {b} overlap at 0x{a0:x}..0x{a0+len(o0):x} vs 0x{a1:x}"
+        tabs[b] = entries
+
+    first = min(a for a, _, _, _ in tabs["av-cam.bin"]) & ~0xFFF
+    last = max(a + len(o) for a, _, o, _ in tabs["av-cam.bin"])
+    span = ((last - first) + 0xFFF) & ~0xFFF
+    assert 0x38B000 <= first and first + span <= 0x3D3000, f"{pk['name']} av-cam.bin span out of bounds"
+    check_libmpr_pt_load0(lm, tabs["libmpr.so"])
+
+    longest = max(len(tabs["av-cam.bin"]), len(tabs["libmpr.so"]))
+    if mp_max_override is not None:
+        assert longest <= mp_max_override, f"{pk['name']} entry count {longest} exceeds MP_MAX {mp_max_override}"
+        mp_max = mp_max_override
+    else:
+        mp_max = max(160, (longest + 31) & ~31) if pk["name"].startswith("og_highbitrate") else ((longest + 31) & ~31)
+    av_sha = hashlib.sha256(av).hexdigest()
+    lm_sha = hashlib.sha256(lm).hexdigest()
+
+    out = [
+        f"/* Generated by src/a7s3_501/gen_s3_packs.py (a7S III 5.01). Do not edit. */",
+        f"/* {pk['comment']} */",
+        f"/* av-cam.bin {av_sha[:16]}..., libmpr.so {lm_sha[:16]}... */",
+    ]
+    for note in cross_notes:
+        out.append(f"/* Cross-pack check: {note} */")
+    out += [
+        f'#define MP_DESIGN "{pk["name"]}"',
+        f"#define MP_AV_FIRST 0x{first:x}UL",
+        f"#define MP_AV_BYTES 0x{span:x}UL",
+    ]
+    if lm_ordered:
+        out.append("#define MP_LM_ORDERED 1")
+    if mp_max > 96:
+        out.append(f"#define MP_MAX {mp_max}")
+    out.append("struct mp_site { u32 off; u8 len; u8 kind; u8 stock[16]; u8 changed[16]; };")
+    for b, var in (("av-cam.bin", "mp_av"), ("libmpr.so", "mp_lm")):
+        out.append(f"static const struct mp_site {var}[] = {{")
+        for a, kind, o, n in tabs[b]:
+            out.append(f"    {{ 0x{a:x}, {len(o)}, {kind}, {{ {h16(o)} }}, {{ {h16(n)} }} }},")
+        out.append("};")
+    write_utf8_lf(HERE / pk["header"], "\n".join(out) + "\n")
+    stats = {b: {"sites": sum(1 for e in t if e[1] == 1), "guards": sum(1 for e in t if e[1] == 0)} for b, t in tabs.items()}
+    return pk["header"], stats
+
+
+def emit_hdmi32_words(cp: bytes) -> tuple[str, int, int]:
+    d = json.loads((DESIGNS_DIR / "hdmi32_s3_501.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"]["cpapp-b.bin"] == hashlib.sha256(cp).hexdigest()
+
+    patched = bytearray(cp)
+    touched: set[int] = set()
+    for p in d["patches"]:
+        ram = int(p["ram_address"], 16)
+        old, new = bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert len(old) == len(new) == p["length"] and old != new
+        assert cp[ram - BASE:ram - BASE + len(old)] == old
+        for idx in range(len(old)):
+            assert (ram + idx) not in touched, f"Overlapping hdmi32 patch byte at 0x{ram + idx:x}"
+            touched.add(ram + idx)
+            patched[ram - BASE + idx] = new[idx]
+
+    word_addrs = sorted({a & ~3 for a in touched})
+    assert len(word_addrs) == 28, f"Expected 28 aligned words on s3_501, got {len(word_addrs)}"
+    words: list[tuple[int, bytes, bytes]] = []
+    for w in word_addrs:
+        st = cp[w - BASE:w - BASE + 4]
+        ch = bytes(patched[w - BASE:w - BASE + 4])
+        assert st != ch
+        words.append((w, st, ch))
+
+    guards: list[tuple[int, bytes]] = []
+    for g in d["guards"]:
+        ga = int(g["ram_address"], 16)
+        gb = bytes.fromhex(g["bytes"])
+        assert 0 < len(gb) <= 16 and cp[ga - BASE:ga - BASE + len(gb)] == gb
+        assert not any(ga < w + 4 and w < ga + len(gb) for w, _, _ in words), f"Guard 0x{ga:x} overlaps aligned word"
+        guards.append((ga, gb))
+
+    # Assert disjoint from lcdratio32_s3_v1 and outsz2560_s3_v1
+    for other_name in ("lcdratio32_s3_v1.json", "outsz2560_s3_v1.json"):
+        od = json.loads((UPSTREAM_DESIGNS_DIR / other_name).read_text(encoding="utf8"))
+        for s in od["sites"]:
+            oa = int(s["ram_address"], 16)
+            assert not any(w < oa + 4 and oa < w + 4 for w, _, _ in words), f"Overlap with {other_name} site 0x{oa:x}"
+            assert not any(ga < oa + 4 and oa < ga + len(gb) for ga, gb in guards), f"Guard overlap with {other_name} site 0x{oa:x}"
+
+    out = [
+        "/* Generated by src/a7s3_501/gen_s3_packs.py from designs/hdmi32_s3_501.json (a7S III 5.01). Do not edit. */",
+        f"/* {len(words)} aligned 4-byte words, {len(guards)} guards. */",
+        '#define WORDS_DESIGN "hdmi32_s3_501"',
+        "struct ram_word { u32 address; u8 stock[4]; u8 changed[4]; };",
+        "static const struct ram_word ram_words[] = {",
+    ]
+    out += [f"    {{ 0x{w:x}, {{ {hx(st)} }}, {{ {hx(ch)} }} }}," for w, st, ch in words]
+    out += [
+        "};",
+        "struct ram_guard { u32 address; u32 len; u8 bytes[16]; };",
+        "static const struct ram_guard ram_guards[] = {",
+    ]
+    out += [f"    {{ 0x{ga:x}, {len(gb)}, {{ {h16(gb)} }} }}," for ga, gb in guards]
+    out += ["};"]
+    write_utf8_lf(HERE / "expected_words_hdmi32_s3_501.h", "\n".join(out) + "\n")
+    return "expected_words_hdmi32_s3_501.h", len(words), len(guards)
+
+
+def emit_s3_expected(cp: bytes, av: bytes, lm: bytes) -> None:
+    og = json.loads((UPSTREAM_DESIGNS_DIR / "ogsq_s3_v5.json").read_text(encoding="utf8"))
+    oz = json.loads((UPSTREAM_DESIGNS_DIR / "outsz2560_s3_v1.json").read_text(encoding="utf8"))
+    fl = json.loads((UPSTREAM_DESIGNS_DIR / "ogfile2560_hs_s_s3_v1.json").read_text(encoding="utf8"))
+    mp4 = json.loads((DESIGNS_DIR / "mp4_3x2_s3_501.json").read_text(encoding="utf8"))
+
+    assert og["artifact_sha256"] == hashlib.sha256(cp).hexdigest()
+    assert fl["artifact_sha256"] == {"libmpr.so": hashlib.sha256(lm).hexdigest(), "av-cam.bin": hashlib.sha256(av).hexdigest()}
+    assert mp4["artifact_sha256"]["libmpr.so"] == hashlib.sha256(lm).hexdigest()
+
+    out, blobs = [], []
+
+    def blob(b: bytes) -> str:
+        blobs.append(f"static const unsigned char B{len(blobs)}[] = {c_bytes(b)};")
+        return f"B{len(blobs) - 1}"
+
+    mp4_hdr_offs = sorted(int(p["file_off"], 16) for p in mp4["patches"] if p["binary"] == "libmpr.so")
+    assert len(mp4_hdr_offs) == 8
+    hdr_expr = " || ".join(f"(off) == {o:#x}UL" for o in mp4_hdr_offs)
+
+    out.append(
+        f'#define S3_LABEL "{LABEL}"\n'
+        f"#define CP_LO {CP_LO:#x}U\n"
+        f"#define CP_HI {CP_HI:#x}U\n"
+        f"#define AVCAM_PHYS {AVCAM_PHYS:#x}UL\n"
+        f'#define AVCAM_RESERVE "{AVCAM_RESERVE}"\n'
+        f"#define IS_MP4_HDR(off) ({hdr_expr})"
+    )
+    out.append(
+        "struct id_file { const char *name; unsigned char sha256[32]; };\n"
+        "struct id_page { unsigned int address; unsigned char sha256[32]; };\n"
+        "struct cp_site { const char *name; unsigned int address, length; const unsigned char *stock, *target; int soft; };\n"
+        "struct mp_site { unsigned long offset; unsigned int length; const unsigned char *stock, *target; };\n"
+        "struct av_guard { const char *name; unsigned long offset; unsigned int length; unsigned char sha256[32]; };\n"
+        "struct dump_range { const char *name; unsigned int address, pages; };"
+    )
+    rows = [f'    {{"{n}", {c_bytes(hashlib.sha256((FW_DIR / p).read_bytes()).digest())}}},' for n, p in ID_FILES.items()]
+    out.append("static const struct id_file id_files[] = {\n" + "\n".join(rows) + "\n};")
+    rows = [f"    {{{a:#x}, {c_bytes(hashlib.sha256(cp[a - BASE:a - BASE + 4096]).digest())}}}," for a in ID_PAGES]
+    out.append("static const struct id_page id_pages[] = {\n" + "\n".join(rows) + "\n};")
+
+    sites = []
+    for p in og["patches"]:
+        a, old, new = int(p["addr"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert cp[a - BASE:a - BASE + len(old)] == old and len(old) == len(new)
+        name = p["note"].split(" ")[0] if p["kind"] == "S" else ("record_left" if "left" in p["note"] else "record_right")
+        sites.append((name, a, old, new, 0))
+    sr = og["stored_record"]
+    sites.append(("stored_record", int(sr["address"], 16), bytes.fromhex(sr["stock"]), bytes.fromhex(sr["design"]), 1))
+    for s in oz["sites"]:
+        sites.append(("outsize", int(s["ram_address"], 16), bytes.fromhex(s["old"]), bytes.fromhex(s["new"]), 1))
+    for k, g in enumerate(oz["guards"]):
+        sites.append((f"outsize_guard{k}", int(g["ram_address"], 16), bytes.fromhex(g["bytes"]), None, 1))
+
+    rows = []
+    for name, a, old, new, soft in sites:
+        assert CP_LO <= a and a + len(old) <= CP_HI and len(old) <= 3072
+        rows.append(f'    {{"{name}", {a:#x}, {len(old)}, {blob(old)}, {blob(new) if new is not None else "0"}, {soft}}},')
+    out.append("static const struct cp_site cp_sites[] = {\n" + "\n".join(rows) + "\n};")
+
+    lm_entries, avr, av_hi = [], [], 0
+    for p in fl["patches"]:
+        off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        src = lm if p["binary"] == "libmpr.so" else av
+        assert src[off:off + len(old)] == old
+        if p["binary"] == "libmpr.so":
+            lm_entries.append((off, old, new))
+        else:
+            avr.append(f"    {{{off:#x}UL, {len(old)}, {blob(old)}, {blob(new)}}},")
+            av_hi = max(av_hi, off + len(old))
+    for p in mp4["patches"]:
+        assert p["binary"] == "libmpr.so"
+        off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert lm[off:off + len(old)] == old
+        lm_entries.append((off, old, new))
+    lmr = [f"    {{{off:#x}UL, {len(old)}, {blob(old)}, {blob(new)}}}," for off, old, new in sorted(lm_entries, key=lambda x: x[0])]
+    assert len(lmr) == 12 and len(avr) == 101
+
+    out.append("static const struct mp_site lm_sites[] = {\n" + "\n".join(lmr) + "\n};")
+    out.append("static const struct mp_site av_sites[] = {\n" + "\n".join(avr) + "\n};")
+
+    guards = (
+        ("unit_rows_0_2", UNIT, 0x30),
+        ("clip_rows_2_7", CLIP + 0x20, 0x60),
+        ("descriptors_0_3", DESC, 4 * 0x90),
+    )
+    spans = [(int(p["file_off"], 16), len(p["old"]) // 2) for p in fl["patches"] if p["binary"] == "av-cam.bin"]
+    rows = []
+    for name, o, n in guards:
+        assert all(o + n <= so or so + sn <= o for so, sn in spans), name
+        rows.append(f'    {{"{name}", {o:#x}UL, {n}, {c_bytes(hashlib.sha256(av[o:o + n]).digest())}}},')
+        av_hi = max(av_hi, o + n)
+    out.append("static const struct av_guard av_guards[] = {\n" + "\n".join(rows) + "\n};")
+    av_lo = min([so for so, _ in spans] + [o for _, o, _ in guards]) & ~0xFFF
+    out.append(f"#define AV_LO {av_lo:#x}UL\n#define AV_HI {av_hi:#x}UL")
+
+    rows = [f'    {{"{n}", {a:#x}, {k}}},' for n, a, k in DUMP_RANGES]
+    assert all(CP_LO <= a and a + 4096 * k <= CP_HI for _, a, k in DUMP_RANGES)
+    out.append("#if DUMP\nstatic const struct dump_range dump_ranges[] = {\n" + "\n".join(rows) + "\n};\n#endif")
+
+    text = (
+        "/* Generated by src/a7s3_501/gen_s3_packs.py from a7S III 5.01 files and designs. Do not edit. */\n"
+        "#ifndef DUMP\n#define DUMP 0\n#endif\n"
+        + "\n".join(blobs) + "\n" + "\n".join(out) + "\n"
+    )
+    write_utf8_lf(HERE / "s3_expected.h", text)
+
+    facts = {
+        "label": LABEL,
+        "cp_lo": CP_LO,
+        "cp_hi": CP_HI,
+        "avcam_phys": AVCAM_PHYS,
+        "avcam_reserve": AVCAM_RESERVE,
+        "id_files": {n: hashlib.sha256((FW_DIR / p).read_bytes()).hexdigest() for n, p in ID_FILES.items()},
+        "id_pages": {hex(a): hashlib.sha256(cp[a - BASE:a - BASE + 4096]).hexdigest() for a in ID_PAGES},
+        "cp_sites": [{"name": n, "address": hex(a), "length": len(o), "soft": s} for n, a, o, _, s in sites],
+        "lm_sites": len(lmr),
+        "av_sites": len(avr),
+        "mp4_hdr_offsets": [hex(o) for o in mp4_hdr_offs],
+        "av_guards": [g[0] for g in guards],
+        "dump_ranges": [[n, hex(a), k] for n, a, k in DUMP_RANGES],
+        "designs": {
+            "ogsq_s3_v5": hashlib.sha256((UPSTREAM_DESIGNS_DIR / "ogsq_s3_v5.json").read_bytes()).hexdigest(),
+            "outsz2560_s3_v1": hashlib.sha256((UPSTREAM_DESIGNS_DIR / "outsz2560_s3_v1.json").read_bytes()).hexdigest(),
+            "ogfile2560_hs_s_s3_v1": hashlib.sha256((UPSTREAM_DESIGNS_DIR / "ogfile2560_hs_s_s3_v1.json").read_bytes()).hexdigest(),
+            "mp4_3x2_s3_501": hashlib.sha256((DESIGNS_DIR / "mp4_3x2_s3_501.json").read_bytes()).hexdigest(),
+        },
+    }
+    write_utf8_lf(HERE / "s3_expected.json", json.dumps(facts, indent=1) + "\n")
+
+
+def _merge_guards_nonoverlap(
+    guards: list[tuple[int, bytes]],
+    sites: list[tuple[int, bytes, bytes]],
+) -> list[tuple[int, bytes]]:
+    site_spans = [(o, o + len(old)) for o, old, _ in sites]
+    for go, gb in guards:
+        ge = go + len(gb)
+        for so, se in site_spans:
+            assert not (go < se and so < ge), f"Fused guard 0x{go:x}..0x{ge:x} collides with site 0x{so:x}..0x{se:x}"
+
+    kept_intervals: list[tuple[int, int, bytes]] = []
+    for go, gb in sorted(set(guards), key=lambda x: (x[0], -len(x[1]))):
+        intervals = [(go, go + len(gb))]
+        for ka, ke, kb in kept_intervals:
+            next_iv = []
+            for a, z in intervals:
+                if ke <= a or z <= ka:
+                    next_iv.append((a, z))
+                else:
+                    ov_a, ov_z = max(a, ka), min(z, ke)
+                    assert gb[ov_a - go : ov_z - go] == kb[ov_a - ka : ov_z - ka], (
+                        f"Conflicting guard bytes at 0x{ov_a:x}..0x{ov_z:x}"
+                    )
+                    if a < ka:
+                        next_iv.append((a, ka))
+                    if ke < z:
+                        next_iv.append((ke, z))
+            intervals = next_iv
+        for a, z in intervals:
+            if z > a:
+                kept_intervals.append((a, z, gb[a - go : z - go]))
+    kept_intervals.sort(key=lambda x: x[0])
+    for k in range(len(kept_intervals) - 1):
+        assert kept_intervals[k][1] <= kept_intervals[k + 1][0], "Guard coalesce overlap"
+    return [(a, b) for a, _, b in kept_intervals]
+
+
+def _merge_words_and_guards(
+    words: list[tuple[int, bytes, bytes]],
+    guards: list[tuple[int, bytes]],
+    cp_sites: list[tuple[int, bytes, bytes]],
+) -> tuple[list[tuple[int, bytes, bytes]], list[tuple[int, bytes]]]:
+    words_sorted = sorted(words, key=lambda x: x[0])
+    for a, b in zip(words_sorted, words_sorted[1:]):
+        assert a[0] + 4 <= b[0], f"Overlapping CP ram_word at 0x{a[0]:x} vs 0x{b[0]:x}"
+    for w, _, _ in words_sorted:
+        for co, col, _ in cp_sites:
+            assert not (w < co + len(col) and co < w + 4), f"ram_word 0x{w:x} overlaps cp_site 0x{co:x}"
+    site_as_mp = [(w, st, ch) for w, st, ch in words_sorted] + list(cp_sites)
+    return words_sorted, _merge_guards_nonoverlap(guards, site_as_mp)
+
+
+def _load_words_json_s3(cp: bytes, design_path: Path, in_file: bool) -> tuple[list[tuple[int, bytes, bytes]], list[tuple[int, bytes]]]:
+    d = json.loads(design_path.read_text(encoding="utf8"))
+    if in_file:
+        assert d["artifact_sha256"] == hashlib.sha256(cp).hexdigest()
+    words: list[tuple[int, bytes, bytes]] = []
+    for s in d["sites"]:
+        ra = int(s["ram_address"], 16)
+        old, new = bytes.fromhex(s["old"]), bytes.fromhex(s["new"])
+        assert ra % 4 == 0 and len(old) == len(new) == 4 and old != new
+        if in_file:
+            assert cp[ra - BASE : ra - BASE + 4] == old
+        words.append((ra, old, new))
+    guards: list[tuple[int, bytes]] = []
+    for g in d["guards"]:
+        ga = int(g["ram_address"], 16)
+        gb = bytes.fromhex(g["bytes"])
+        assert 0 < len(gb) <= 16
+        if in_file:
+            assert cp[ga - BASE : ga - BASE + len(gb)] == gb
+        guards.append((ga, gb))
+    return words, guards
+
+
+def _load_hdmi_words_s3(cp: bytes) -> tuple[list[tuple[int, bytes, bytes]], list[tuple[int, bytes]]]:
+    d = json.loads((DESIGNS_DIR / "hdmi32_s3_501.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"]["cpapp-b.bin"] == hashlib.sha256(cp).hexdigest()
+    patched = bytearray(cp)
+    touched: set[int] = set()
+    for p in d["patches"]:
+        ram = int(p["ram_address"], 16)
+        old, new = bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert cp[ram - BASE : ram - BASE + len(old)] == old
+        for idx in range(len(old)):
+            touched.add(ram + idx)
+            patched[ram - BASE + idx] = new[idx]
+    word_addrs = sorted({a & ~3 for a in touched})
+    words = [(w, cp[w - BASE : w - BASE + 4], bytes(patched[w - BASE : w - BASE + 4])) for w in word_addrs]
+    guards = [(int(g["ram_address"], 16), bytes.fromhex(g["bytes"])) for g in d["guards"]]
+    return words, guards
+
+
+def _load_appfw_s3(app: bytes, av: bytes) -> tuple[list[tuple[int, int, bytes, bytes]], list[tuple[int, bytes]]]:
+    d = json.loads((DESIGNS_DIR / "lcdcycle_s3_v3.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"]["appFw.so"] == hashlib.sha256(app).hexdigest()
+    phoff = struct.unpack_from("<Q", app, 0x20)[0]
+    phentsize, phnum = struct.unpack_from("<HH", app, 0x36)
+    load0 = next(
+        struct.unpack_from("<IIQQQQQQ", app, phoff + k * phentsize)
+        for k in range(phnum)
+        if struct.unpack_from("<I", app, phoff + k * phentsize)[0] == 1
+    )
+    app_seg_end = (load0[5] + 0xFFF) & ~0xFFF
+
+    cave_from = int(d["cave"]["from"], 16)
+    hooks = [p for p in d["patches"] if p["kind"] == "hook"]
+    assert len(hooks) == 1
+    hook_off = int(hooks[0]["file_off"], 16)
+
+    guards = [
+        (0, app[:16]),
+        (cave_from - 0x18, app[cave_from - 0x18 : cave_from - 0x8]),
+        (hook_off - 0x10, app[hook_off - 0x10 : hook_off]),
+        (hook_off + 4, app[hook_off + 4 : hook_off + 20]),
+        (int(d["calls"]["appfw_dlsym"], 16), app[int(d["calls"]["appfw_dlsym"], 16) : int(d["calls"]["appfw_dlsym"], 16) + 16]),
+        (int(d["calls"]["appfw_system_mode"], 16), app[int(d["calls"]["appfw_system_mode"], 16) : int(d["calls"]["appfw_system_mode"], 16) + 16]),
+        (int(d["calls"]["appfw_vdf_layout"], 16), app[int(d["calls"]["appfw_vdf_layout"], 16) : int(d["calls"]["appfw_vdf_layout"], 16) + 16]),
+    ]
+    sites: list[tuple[int, int, bytes, bytes]] = []
+    for p in d["patches"]:
+        assert p["binary"] == "appFw.so"
+        off = int(p["file_off"], 16)
+        old, new = bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert 0 < len(old) == len(new) <= 16 and old != new and app[off : off + len(old)] == old
+        assert off + len(old) <= app_seg_end
+        sites.append((off, 1, old, new))
+    assert d["patches"][-1]["kind"] == "hook"
+    entries = [(off, 0, gb, b"") for off, gb in guards] + sites
+    for go, gb in guards:
+        assert go + len(gb) <= app_seg_end
+        for so, _, sold, _ in sites:
+            assert not (go < so + len(sold) and so < go + len(gb))
+    av_guards = [
+        (CLIP + 0x50, av[CLIP + 0x50 : CLIP + 0x60]),
+        (UNIT + 0x20, av[UNIT + 0x20 : UNIT + 0x30]),
+    ]
+    return entries, av_guards
+
+
+def _pack_mp_pool(tables: list[list[tuple[int, int, bytes, bytes]]]) -> tuple[bytes, list[list[tuple[int, int, int, int]]]]:
+    pool = bytearray()
+    blob_cache: dict[bytes, int] = {}
+    packed_tables: list[list[tuple[int, int, int, int]]] = []
+    for tab in tables:
+        rows = []
+        for off, kind, old, new in tab:
+            blob = old if kind == 0 else (old + new)
+            assert (kind == 0 and len(new) == 0) or (kind == 1 and len(old) == len(new))
+            assert 0 < len(old) <= 16
+            if blob not in blob_cache:
+                blob_cache[blob] = len(pool)
+                pool.extend(blob)
+            rows.append((off, blob_cache[blob], len(old), kind))
+        packed_tables.append(rows)
+    return bytes(pool), packed_tables
+
+
+def emit_fused_s3(cp: bytes, av: bytes, lm: bytes, v19: dict, b19: dict, i19: dict) -> None:
+    app = (FW_DIR / "appFw.so").read_bytes()
+    d_og = json.loads((DESIGNS_DIR / "ogsq_s3_v6.json").read_text(encoding="utf8"))
+    assert d_og["artifact_sha256"] == hashlib.sha256(cp).hexdigest()
+    cp_sites = sorted((int(p["addr"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])) for p in d_og["patches"])
+    assert len(cp_sites) == 40
+    modes = sorted(int(m, 16) for m in d_og["stored_records"])
+    offs = [int(x, 16) for x in d_og["stored_records"][hex(modes[0])]["offsets_that_differ"]]
+    stock_m, new_m = [], []
+    for m in modes:
+        sr = d_og["stored_records"][hex(m)]
+        st_v, nw_v = [], []
+        for v in ("ntsc", "pal"):
+            s, n = bytes.fromhex(sr[v]["stock"]), bytes.fromhex(sr[v]["design"])
+            st_v.append(bytes(s[i] for i in offs))
+            nw_v.append(bytes(n[i] for i in offs))
+        stock_m.append(st_v)
+        new_m.append(nw_v)
+
+    id_files = (
+        ("/libmpr.so", hashlib.sha256(lm).digest()),
+        ("/libsencore.so", hashlib.sha256((FW_DIR / "libsencore.so").read_bytes()).digest()),
+        ("/libJiritsu.so", hashlib.sha256((FW_DIR / "libJiritsu.so").read_bytes()).digest()),
+        ("/appFw.so", hashlib.sha256(app).digest()),
+    )
+    id_pages = [(a, hashlib.sha256(cp[a - BASE : a - BASE + 4096]).digest()) for a in ID_PAGES]
+
+    w_out, g_out = _load_words_json_s3(cp, UPSTREAM_DESIGNS_DIR / "outsz2560_s3_v1.json", in_file=False)
+    w_lcd, g_lcd = _load_words_json_s3(cp, UPSTREAM_DESIGNS_DIR / "lcdratio32_s3_v1.json", in_file=True)
+    w_hdmi, g_hdmi = _load_hdmi_words_s3(cp)
+    app_lm_entries, c19_av_guards = _load_appfw_s3(app, av)
+
+    presets = [
+        ("safe_daily", "expected_fused_safe_daily_s3.h", w_out + w_lcd, g_out + g_lcd, [v19]),
+        ("cinema_full", "expected_fused_cinema_full_s3.h", w_out + w_lcd + w_hdmi, g_out + g_lcd + g_hdmi, [v19, b19, i19]),
+    ]
+
+    for preset_name, hdr_name, words_raw, wguards_raw, mp_packs in presets:
+        words, wguards = _merge_words_and_guards(words_raw, wguards_raw, cp_sites)
+
+        av_sites, lm_sites, av_guards, lm_guards = [], [], list(c19_av_guards), []
+        for pk in mp_packs:
+            av_sites.extend(pk["sites"]["av-cam.bin"])
+            lm_sites.extend(pk["sites"]["libmpr.so"])
+            av_guards.extend(pk["guards"]["av-cam.bin"])
+            lm_guards.extend(pk["guards"]["libmpr.so"])
+
+        av_sites_s = sorted(av_sites, key=lambda x: x[0])
+        lm_sites_s = sorted(lm_sites, key=lambda x: x[0])
+        for x, y in zip(av_sites_s, av_sites_s[1:]):
+            assert x[0] + len(x[1]) <= y[0], f"{preset_name} av overlap"
+        for x, y in zip(lm_sites_s, lm_sites_s[1:]):
+            assert x[0] + len(x[1]) <= y[0], f"{preset_name} lm overlap"
+
+        av_guards_c = _merge_guards_nonoverlap(av_guards, av_sites_s)
+        lm_guards_c = _merge_guards_nonoverlap(lm_guards, lm_sites_s)
+
+        av_tab = sorted(
+            [(o, 1, old, new) for o, old, new in av_sites_s] + [(o, 0, b, b"") for o, b in av_guards_c],
+            key=lambda x: (x[0], x[1]),
+        )
+        lm_tab = sorted(
+            [(o, 1, old, new) for o, old, new in lm_sites_s] + [(o, 0, b, b"") for o, b in lm_guards_c],
+            key=lambda x: (x[0], x[1]),
+        )
+        for tab_name, tab in (("mp_av", av_tab), ("mp_lm", lm_tab)):
+            for x, y in zip(tab, tab[1:]):
+                assert x[0] + len(x[2]) <= y[0], f"{preset_name} {tab_name} overlap at 0x{x[0]:x}"
+        check_libmpr_pt_load0(lm, lm_tab)
+
+        av_first = av_tab[0][0] & ~0xFFF
+        av_last = max(o + len(old) for o, _, old, _ in av_tab)
+        av_bytes = ((av_last - av_first) + 0xFFF) & ~0xFFF
+
+        mp_pool, (av_packed, lm_packed, app_packed) = _pack_mp_pool([av_tab, lm_tab, app_lm_entries])
+
+        arr = lambda tbl: "{ " + ", ".join("{ " + ", ".join(f"{{ {hx(v)} }}" for v in row) + " }" for row in tbl) + " }"
+        out = [
+            f"/* Generated by src/a7s3_501/gen_s3_packs.py for fused preset {preset_name} (a7S III 5.01). Do not edit. */",
+            f'#define FUSED_LABEL "{preset_name}_s3"',
+            "#define CP_LO 0x108000UL",
+            "#define CP_HI 0x10000000UL",
+            f"#define AVCAM_PHYS {AVCAM_PHYS:#x}UL",
+            f'#define AVCAM_RESERVE "{AVCAM_RESERVE}"',
+            "#define IMAGER 0x12a41f0UL",
+            "#define CTRL_DRVPARAM 0x698U",
+            "#define REC 0x15cU",
+            "#define MULTI_REC 1",
+            f"#define N_RECS {len(modes)}",
+            "#define REC_VARIANTS 2",
+            f"#define REC_BYTES {len(offs)}",
+            "#define FUSED_HAS_APPFW 1",
+            f"#define MP_AV_FIRST 0x{av_first:x}UL",
+            f"#define MP_AV_BYTES 0x{av_bytes:x}UL",
+            "",
+            "static const struct fused_id_file fused_id_files[] = {",
+            *[f'    {{ "{n}", {{ {hx(d)} }} }},' for n, d in id_files],
+            "};",
+            "static const struct fused_id_page fused_id_pages[] = {",
+            *[f"    {{ 0x{a:x}U, {{ {hx(d)} }} }}," for a, d in id_pages],
+            "};",
+            "",
+            "/* Sensor MULTI_REC stage (ogsq_s3_v6) */",
+            f"static const u32 rec_modes[N_RECS] = {{ {', '.join(f'0x{m:x}' for m in modes)} }};",
+            'static const char *const rec_variant_name[REC_VARIANTS] = { "NTSC (60 Hz)", "PAL (50 Hz)" };',
+            f"static const unsigned short rec_offs[REC_BYTES] = {{ {', '.join(f'0x{k:x}' for k in offs)} }};",
+            f"static const u8 rec_stock[N_RECS][REC_VARIANTS][REC_BYTES] = {arr(stock_m)};",
+            f"static const u8 rec_new[N_RECS][REC_VARIANTS][REC_BYTES] = {arr(new_m)};",
+        ]
+        cp_rows = []
+        for k, (a, old, new) in enumerate(cp_sites):
+            out.append(f"static const u8 cp_s{k}_old[{len(old)}] = {{ {hx(old)} }};")
+            out.append(f"static const u8 cp_s{k}_new[{len(new)}] = {{ {hx(new)} }};")
+            cp_rows.append(f"    {{ 0x{a:x}, {len(old)}, cp_s{k}_old, cp_s{k}_new, 0, 0 }},")
+        out += [
+            "static const struct cp_site cp_sites[] = {",
+            *cp_rows,
+            "};",
+            "",
+            f"/* Merged CP words ({len(words)} words, {len(wguards)} guards) */",
+            "static const struct ram_word ram_words[] = {",
+            *[f"    {{ 0x{w:x}U, {{ {hx(st)} }}, {{ {hx(ch)} }} }}," for w, st, ch in words],
+            "};",
+            "static const struct ram_guard ram_guards[] = {",
+            *[f"    {{ 0x{ga:x}U, {len(gb)}U, {{ {h16(gb)} }} }}," for ga, gb in wguards],
+            "};",
+            "",
+            f"/* Compact deduplicated MP byte pool ({len(mp_pool)} bytes) */",
+            f"static const u8 mp_pool[{len(mp_pool)}] = {{ {hx(mp_pool)} }};",
+            "static const struct mp_ent mp_av[] = {",
+            *[f"    {{ 0x{off:x}U, {boff}U, {ln}U, {knd}U }}," for off, boff, ln, knd in av_packed],
+            "};",
+            "static const struct mp_ent mp_lm[] = {",
+            *[f"    {{ 0x{off:x}U, {boff}U, {ln}U, {knd}U }}," for off, boff, ln, knd in lm_packed],
+            "};",
+            "static const struct mp_ent app_lm[] = {",
+            *[f"    {{ 0x{off:x}U, {boff}U, {ln}U, {knd}U }}," for off, boff, ln, knd in app_packed],
+            "};",
+        ]
+        write_utf8_lf(HERE / hdr_name, "\n".join(out) + "\n")
+        print(
+            f"wrote {hdr_name}: cp={len(cp_sites)}+{len(modes)}, words={len(words)}/{len(wguards)}g, "
+            f"av={len(av_packed)}, lm={len(lm_packed)}, app={len(app_packed)}, pool={len(mp_pool)}B"
+        )
+
+
+def _emit_ordered_cp_words(cp: bytes, design_name: str, header_name: str) -> tuple[str, int, int]:
+    """Emit aligned 4-byte CP ram_words[] (CP-cave FIRST, branch hooks LAST) and 16B ram_guards[]."""
+    d = json.loads((DESIGNS_DIR / f"{design_name}.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"]["cpapp-b.bin"] == hashlib.sha256(cp).hexdigest()
+    cp_end = BASE + len(cp)
+
+    cp_patches = [p for p in d["patches"] if p["binary"] == "cpapp-b.bin"]
+    cave_patches = [p for p in cp_patches if p.get("cave_code") or p["id"] == "CP-cave"]
+    hook_patches = [p for p in cp_patches if p not in cave_patches and p.get("code")]
+    assert len(cave_patches) == 1 and len(hook_patches) == 3, (
+        f"{design_name}: unexpected CP word patch split cave={len(cave_patches)} hook={len(hook_patches)}"
+    )
+
+    patched = bytearray(cp)
+    touched: set[int] = set()
+
+    def apply_group(group: list[dict]) -> list[tuple[int, bytes, bytes]]:
+        grp_touched: set[int] = set()
+        for p in group:
+            ram = int(p["ram_address"], 16)
+            old, new = bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+            assert len(old) == len(new) == p["length"] and old != new
+            assert BASE <= ram and ram + len(old) <= cp_end
+            assert cp[ram - BASE : ram - BASE + len(old)] == old
+            for idx in range(len(old)):
+                addr = ram + idx
+                assert addr not in touched, f"Overlapping CP word byte at 0x{addr:x}"
+                touched.add(addr)
+                grp_touched.add(addr)
+                patched[addr - BASE] = new[idx]
+        w_addrs = sorted({a & ~3 for a in grp_touched})
+        out_words: list[tuple[int, bytes, bytes]] = []
+        for w in w_addrs:
+            for idp in ID_PAGES:
+                assert not (w < idp + 4096 and idp < w + 4), f"Word 0x{w:x} hits ID_PAGE 0x{idp:x}"
+            st = cp[w - BASE : w - BASE + 4]
+            ch = bytes(patched[w - BASE : w - BASE + 4])
+            assert st != ch, f"Unchanged CP word at 0x{w:x}"
+            out_words.append((w, st, ch))
+        return out_words
+
+    cave_words = apply_group(cave_patches)
+    hook_words = apply_group(hook_patches)
+    cave_set = {w for w, _, _ in cave_words}
+    assert not any(w in cave_set for w, _, _ in hook_words), f"{design_name}: cave/hook shared word"
+    words = cave_words + hook_words
+
+    all_cp_spans = [
+        (int(p["ram_address"], 16), int(p["ram_address"], 16) + p["length"])
+        for p in cp_patches
+    ]
+    guards: list[tuple[int, bytes]] = []
+    for g in sorted((x for x in d["guards"] if x["binary"] == "cpapp-b.bin"), key=lambda x: int(x["ram_address"], 16)):
+        ga = int(g["ram_address"], 16)
+        gb = bytes.fromhex(g["bytes"])
+        assert 0 < len(gb) <= 16 and BASE <= ga and ga + len(gb) <= cp_end
+        assert cp[ga - BASE : ga - BASE + len(gb)] == gb
+        assert not any(ga < w + 4 and w < ga + len(gb) for w, _, _ in words), f"Guard 0x{ga:x} overlaps ram_word"
+        assert not any(ga < se and so < ga + len(gb) for so, se in all_cp_spans), f"Guard 0x{ga:x} overlaps cpapp patch"
+        for idp in ID_PAGES:
+            assert not (ga < idp + 4096 and idp < ga + len(gb)), f"Guard 0x{ga:x} hits ID_PAGE 0x{idp:x}"
+        guards.append((ga, gb))
+
+    out = [
+        f"/* Generated by src/a7s3_501/gen_s3_packs.py from designs/{design_name}.json (a7S III 5.01). Do not edit. */",
+        f"/* {len(words)} aligned 4-byte words ({len(cave_words)} cave FIRST, {len(hook_words)} hooks LAST), {len(guards)} guards. */",
+        f'#define WORDS_DESIGN "{design_name}"',
+        "struct ram_word { u32 address; u8 stock[4]; u8 changed[4]; };",
+        "static const struct ram_word ram_words[] = {",
+    ]
+    out += [f"    {{ 0x{w:x}, {{ {hx(st)} }}, {{ {hx(ch)} }} }}," for w, st, ch in words]
+    out += [
+        "};",
+        "struct ram_guard { u32 address; u32 len; u8 bytes[16]; };",
+        "static const struct ram_guard ram_guards[] = {",
+    ]
+    out += [f"    {{ 0x{ga:x}, {len(gb)}, {{ {h16(gb)} }} }}," for ga, gb in guards]
+    out += ["};"]
+    write_utf8_lf(HERE / header_name, "\n".join(out) + "\n")
+    return header_name, len(words), len(guards)
+
+
+def _chunk_and_order_lm_sites(lm: bytes, d: dict) -> tuple[list[tuple[int, bytes, bytes]], list[tuple[int, bytes]]]:
+    """Order libmpr.so sites (16B-chunked MPR-cave FIRST, L2-lvl/L4-play, branch hooks LAST) + guards."""
+    assert d["artifact_sha256"]["libmpr.so"] == hashlib.sha256(lm).hexdigest()
+    lm_patches = [p for p in d["patches"] if p["binary"] == "libmpr.so"]
+    caves = [p for p in lm_patches if p["id"] == "MPR-cave"]
+    lvl_play = [p for p in lm_patches if p["id"].startswith("L2-lvl-") or p["id"].startswith("L4-play-")]
+    hooks = [p for p in lm_patches if p["id"].startswith("MPR-") and p["id"] != "MPR-cave"]
+    assert len(caves) == 1 and len(lvl_play) == 4 and len(caves) + len(lvl_play) + len(hooks) == len(lm_patches), (
+        f"{d['design']}: unexpected libmpr patch split"
+    )
+
+    lm_sites: list[tuple[int, bytes, bytes]] = []
+    c = caves[0]
+    coff, cold, cnew = int(c["file_off"], 16), bytes.fromhex(c["old"]), bytes.fromhex(c["new"])
+    assert len(cold) == len(cnew) == c["length"] and len(cold) % 16 == 0 and lm[coff : coff + len(cold)] == cold
+    for k in range(0, len(cold), 16):
+        o16, n16 = cold[k : k + 16], cnew[k : k + 16]
+        assert o16 != n16
+        lm_sites.append((coff + k, o16, n16))
+
+    for p in lvl_play + hooks:
+        off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert 0 < len(old) == len(new) <= 16 and old != new and lm[off : off + len(old)] == old
+        lm_sites.append((off, old, new))
+
+    lm_guards: list[tuple[int, bytes]] = []
+    seen_g: set[int] = set()
+    for g in d["guards"]:
+        if g["binary"] != "libmpr.so":
+            continue
+        off, bs = int(g["file_off"], 16), bytes.fromhex(g["bytes"])
+        assert 0 < len(bs) <= 16 and lm[off : off + len(bs)] == bs
+        if off not in seen_g:
+            lm_guards.append((off, bs))
+            seen_g.add(off)
+    return lm_sites, lm_guards
+
+
+def load_mp_pack_r19(av: bytes, lm: bytes, l19: dict) -> dict:
+    d = json.loads((DESIGNS_DIR / "hfr_fallback_s3_501.json").read_text(encoding="utf8"))
+    lm_sites, lm_guards = _chunk_and_order_lm_sites(lm, d)
+    return {
+        "name": "hfr_fallback_s3_501",
+        "header": "expected_mp_hfr_fallback_s3_501.h",
+        "sites": {
+            "av-cam.bin": list(l19["sites"]["av-cam.bin"]),
+            "libmpr.so": lm_sites,
+        },
+        "guards": {
+            "av-cam.bin": list(l19["guards"]["av-cam.bin"]),
+            "libmpr.so": lm_guards,
+        },
+        "comment": "Track 1 HFR 16:9 auto-fallback (149 nometa av-cam + ordered libmpr MPR-cave/L2/L4/hooks).",
+    }
+
+
+def load_mp_pack_t19(av: bytes, lm: bytes) -> dict:
+    d = json.loads((DESIGNS_DIR / "og_highbitrate_30p_s3_501.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"]["av-cam.bin"] == hashlib.sha256(av).hexdigest()
+    sites: dict[str, list[tuple[int, bytes, bytes]]] = {"av-cam.bin": [], "libmpr.so": []}
+    for p in d["patches"]:
+        assert p["binary"] == "av-cam.bin"
+        off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert 0 < len(old) == len(new) <= 16 and old != new and av[off : off + len(old)] == old
+        sites["av-cam.bin"].append((off, old, new))
+    assert len(sites["av-cam.bin"]) == 52
+
+    g_av: list[tuple[int, bytes]] = []
+    for g in d["guards"]:
+        assert g["binary"] == "av-cam.bin"
+        off, bs = int(g["file_off"], 16), bytes.fromhex(g["bytes"])
+        assert 0 < len(bs) <= 16 and av[off : off + len(bs)] == bs
+        g_av.append((off, bs))
+    assert len(g_av) == 26
+    return {
+        "name": "og_highbitrate_30p_s3_501",
+        "header": "expected_mp_og_highbitrate_30p_s3_501.h",
+        "sites": sites,
+        "guards": {"av-cam.bin": g_av, "libmpr.so": [(0, lm[:16])]},
+        "comment": "High-bitrate Long-GOP 29.97p (200M/300M) av-cam overlay (52 sites, 26 av guards + 1 lm ELF guard).",
+    }
+
+
+def emit_fhd60_sites(cp: bytes, design_name: str = "og_fhd60_3x2_s3_501", header_name: str = "expected_sites_og_fhd60_3x2_s3_501.h", rec_size: int = 0x15C) -> tuple[str, int, int, list[str]]:
+    d = json.loads((DESIGNS_DIR / f"{design_name}.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"]["cpapp-b.bin"] == hashlib.sha256(cp).hexdigest()
+    word_ids = {"CP-cave", "CP-size5", "CP-pict-ratio", "CP-hdmi-pict"}
+    cp_patches = [p for p in d["patches"] if p["binary"] == "cpapp-b.bin" and p["id"] not in word_ids]
+    sites = sorted((int(p["ram_address"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"]), p["id"]) for p in cp_patches)
+    assert len(sites) == 11, f"Expected 11 sensor/record cpapp sites, got {len(sites)}"
+
+    cp_end = BASE + len(cp)
+    out = [
+        f"/* Generated by src/a7s3_501/gen_s3_packs.py from designs/{design_name}.json (a7S III 5.01). Do not edit. */",
+        f"/* {len(sites)} cpapp sites (sparse offs[] for rec_ae0), MULTI_REC (0x0ae0). */",
+    ]
+    rows = []
+    rec_offs_count = 0
+    for k, (a, old, new, pid) in enumerate(sites):
+        assert len(old) == len(new) and old != new and cp[a - BASE : a - BASE + len(old)] == old
+        lo, hi = a & ~63, (a + len(old) + 63) & ~63
+        assert hi - lo <= 4096 and 0xB11000 <= lo and hi <= cp_end
+        for idp in ID_PAGES:
+            assert not (lo < idp + 4096 and idp < hi), f"Site {pid} 0x{a:x} hits ID_PAGE 0x{idp:x}"
+        if len(old) > 64:
+            diff_offs = [i for i in range(len(old)) if old[i] != new[i]]
+            assert diff_offs
+            rec_offs_count = len(diff_offs)
+            st_b = bytes(old[i] for i in diff_offs)
+            nw_b = bytes(new[i] for i in diff_offs)
+            out.append(f"static const unsigned short site{k}_offs[{len(diff_offs)}] = {{ {', '.join(f'0x{i:x}' for i in diff_offs)} }};")
+            out.append(f"static const u8 site{k}_old[{len(st_b)}] = {{ {hx(st_b)} }};")
+            out.append(f"static const u8 site{k}_new[{len(nw_b)}] = {{ {hx(nw_b)} }};")
+            rows.append(f"    {{ 0x{a:x}, {len(old)}, site{k}_old, site{k}_new, site{k}_offs, {len(diff_offs)} }},")
+        else:
+            out.append(f"static const u8 site{k}_old[{len(old)}] = {{ {hx(old)} }};")
+            out.append(f"static const u8 site{k}_new[{len(new)}] = {{ {hx(new)} }};")
+            rows.append(f"    {{ 0x{a:x}, {len(old)}, site{k}_old, site{k}_new, 0, 0 }},")
+    assert all(a + len(o) <= b for (a, o, _, _), (b, _, _, _) in zip(sites, sites[1:])), "sites overlap"
+
+    modes = sorted(int(m, 16) for m in d["stored_records"])
+    assert modes == [0x0AE0]
+    offs: list[int] | None = None
+    stock_m: list[list[bytes]] = []
+    new_m: list[list[bytes]] = []
+    for m in modes:
+        key = f"0x{m:04x}"
+        sr = d["stored_records"][key]
+        o = [int(x, 16) for x in sr["offsets_that_differ"]]
+        assert offs is None or o == offs
+        offs = o
+        st_v, nw_v = [], []
+        for v in ("ntsc", "pal"):
+            s, n = bytes.fromhex(sr[v]["stock"]), bytes.fromhex(sr[v]["design"])
+            assert len(s) == len(n) == rec_size
+            assert all(s[i] == n[i] for i in range(rec_size) if i not in o)
+            st_v.append(bytes(s[i] for i in o))
+            nw_v.append(bytes(n[i] for i in o))
+        assert len(set(st_v + nw_v)) == 4, f"Mode {m:#x} variants not all distinct"
+        stock_m.append(st_v)
+        new_m.append(nw_v)
+    assert offs is not None and 2 < len(offs) <= 128
+    arr = lambda tbl: "{ " + ", ".join("{ " + ", ".join(f"{{ {hx(v)} }}" for v in row) + " }" for row in tbl) + " }"
+    out += [
+        "#define MULTI_REC 1",
+        f"#define N_RECS {len(modes)}",
+        "#define REC_VARIANTS 2",
+        '#define REC_VARIANTS_TEXT "NTSC 60 Hz or PAL 50 Hz"',
+        f"#define REC_BYTES {len(offs)}",
+        'static const u32 rec_modes[N_RECS] = { ' + ", ".join(f"0x{m:x}" for m in modes) + " };",
+        'static const char *const rec_mode_text[N_RECS] = { ' + ", ".join(f'"{m:#x}"' for m in modes) + " };",
+        'static const char *const rec_variant_name[REC_VARIANTS] = { "NTSC (60 Hz)", "PAL (50 Hz)" };',
+        f"static const unsigned short rec_offs[REC_BYTES] = {{ {', '.join(f'0x{k:x}' for k in offs)} }};",
+        f"static const u8 rec_stock[N_RECS][REC_VARIANTS][REC_BYTES] = {arr(stock_m)};",
+        f"static const u8 rec_new[N_RECS][REC_VARIANTS][REC_BYTES] = {arr(new_m)};",
+        f'#define SITES_TEXT "{len(sites)}"',
+        f'#define ALL_TEXT "{len(sites) + len(modes)}"',
+        "struct cp_site { u64 address; u32 length; const u8 *stock; const u8 *changed; const unsigned short *offs; u32 noffs; };",
+        "static const struct cp_site cp_sites[] = {",
+        *rows,
+        "};",
+    ]
+    write_utf8_lf(HERE / header_name, "\n".join(out) + "\n")
+    return header_name, len(sites), rec_offs_count, [hex(m) for m in modes]
+
+
+def emit_fhd60_ad(av: bytes) -> tuple[str, int, int]:
+    """Emit LEVEL 29/30 header for av-cam.bin code (A0-unit) and data (A3-clip row 6) pages."""
+    d = json.loads((DESIGNS_DIR / "og_fhd60_3x2_s3_501.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"]["av-cam.bin"] == hashlib.sha256(av).hexdigest()
+
+    ad_kva = 0xFFFFFFC001000000
+    ad_align = 0x200000
+    code_page = 0x217000
+    data_page = 0x38B000
+
+    code_patches = sorted(
+        (p for p in d["patches"] if p["binary"] == "av-cam.bin" and p["kind"] == "A0-unit"),
+        key=lambda p: int(p["file_off"], 16),
+    )
+    assert [int(p["file_off"], 16) for p in code_patches] == [0x217C60, 0x217C68]
+    code_entries: list[tuple[int, int, int, bytes, bytes]] = []
+    for p in code_patches:
+        off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert off % 4 == 0 and len(old) == len(new) == 4 and code_page <= off and off + 4 <= code_page + 0x1000
+        assert av[off : off + 4] == old
+        code_entries.append((off, 4, 1, old, new))
+
+    clip_patches = [p for p in d["patches"] if p["binary"] == "av-cam.bin" and p["kind"] == "A3-clip"]
+    assert len(clip_patches) == 1
+    cp0 = clip_patches[0]
+    c_off, c_old, c_new = int(cp0["file_off"], 16), bytes.fromhex(cp0["old"]), bytes.fromhex(cp0["new"])
+    assert c_off == 0x38BC5C and len(c_old) == len(c_new) == 12 and av[c_off : c_off + 12] == c_old
+    data_entries: list[tuple[int, int, int, bytes, bytes]] = []
+    for k in range(0, 12, 4):
+        w_old, w_new = c_old[k : k + 4], c_new[k : k + 4]
+        if w_old != w_new:
+            data_entries.append((c_off + k, 4, 1, w_old, w_new))
+    assert [e[0] for e in data_entries] == [0x38BC5C, 0x38BC64]
+
+    # Non-overlapping 16B guards inside AD_DATA_PAGE (0x38b000..0x38c000)
+    data_guard_offs = [
+        int(g["file_off"], 16)
+        for g in d["guards"]
+        if g["binary"] == "av-cam.bin" and data_page <= int(g["file_off"], 16) < data_page + 0x1000
+    ]
+    if 0x38BC70 not in data_guard_offs:
+        data_guard_offs.append(0x38BC70)
+    for go in sorted(set(data_guard_offs)):
+        assert go % 16 == 0 and data_page <= go and go + 16 <= data_page + 0x1000
+        assert not any(go < e[0] + e[1] and e[0] < go + 16 for e in data_entries if e[2] == 1)
+        data_entries.append((go, 16, 0, av[go : go + 16], b""))
+    data_entries.sort(key=lambda e: (e[0], e[2]))
+    for e0, e1 in zip(data_entries, data_entries[1:]):
+        assert e0[0] + e0[1] <= e1[0], f"ad_data overlap at 0x{e0[0]:x}"
+
+    code_file = av[code_page : code_page + 0x1000]
+    out = [
+        "/* Generated by src/a7s3_501/gen_s3_packs.py from designs/og_fhd60_3x2_s3_501.json (a7S III 5.01). Do not edit. */",
+        f"/* av-cam.bin {hashlib.sha256(av).hexdigest()[:16]}...: {len(code_entries)} code sites in 0x{code_page:x}, {len(data_entries)} data entries in 0x{data_page:x}. */",
+        '#define AD_DESIGN "og_fhd60_3x2_s3_501"',
+        f"#define AD_KVA 0x{ad_kva:x}UL",
+        f"#define AD_CODE_PAGE 0x{code_page:x}UL",
+        f"#define AD_DATA_PAGE 0x{data_page:x}UL",
+        f"#define AD_ALIGN 0x{ad_align:x}UL",
+        "struct ad_site { u32 off; u8 len; u8 kind; u8 stock[16]; u8 changed[16]; };",
+        "static const struct ad_site ad_code[] = {",
+        *[f"    {{ 0x{off:x}, {ln}, {knd}, {{ {h16(o)} }}, {{ {h16(n)} }} }}," for off, ln, knd, o, n in code_entries],
+        "};",
+        "static const struct ad_site ad_data[] = {",
+        *[f"    {{ 0x{off:x}, {ln}, {knd}, {{ {h16(o)} }}, {{ {h16(n)} }} }}," for off, ln, knd, o, n in data_entries],
+        "};",
+        "static const u8 ad_code_file[4096] = {",
+    ]
+    for i in range(0, 4096, 16):
+        out.append(f"    {hx(code_file[i : i + 16])},")
+    out.append("};")
+    write_utf8_lf(HERE / "expected_ad_og_fhd60_3x2_s3_501.h", "\n".join(out) + "\n")
+    return "expected_ad_og_fhd60_3x2_s3_501.h", len(code_entries), len(data_entries)
+
+
+def load_mp_pack_k19(av: bytes, lm: bytes) -> dict:
+    d = json.loads((DESIGNS_DIR / "og_fhd60_3x2_s3_501.json").read_text(encoding="utf8"))
+    assert d["artifact_sha256"]["av-cam.bin"] == hashlib.sha256(av).hexdigest()
+    av_sites: list[tuple[int, bytes, bytes]] = []
+    for p in d["patches"]:
+        if p["binary"] != "av-cam.bin" or p["kind"] in ("A0-unit", "A3-clip"):
+            continue
+        off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        assert 0 < len(old) == len(new) <= 16 and old != new and av[off : off + len(old)] == old
+        av_sites.append((off, old, new))
+    assert len(av_sites) == 112, f"Expected 112 A1-desc/A2-profile av-cam sites, got {len(av_sites)}"
+
+    av_guards: list[tuple[int, bytes]] = []
+    for g in d["guards"]:
+        if g["binary"] != "av-cam.bin":
+            continue
+        off, bs = int(g["file_off"], 16), bytes.fromhex(g["bytes"])
+        if (0x217000 <= off < 0x218000) or (0x38B000 <= off < 0x38C000):
+            continue
+        assert 0 < len(bs) <= 16 and av[off : off + len(bs)] == bs
+        av_guards.append((off, bs))
+    assert len(av_guards) == 14, f"Expected 14 A1-desc av-cam guards, got {len(av_guards)}"
+
+    lm_sites, lm_guards = _chunk_and_order_lm_sites(lm, d)
+    return {
+        "name": "og_fhd60_3x2_s3_501",
+        "header": "expected_mp_og_fhd60_3x2_s3_501.h",
+        "sites": {"av-cam.bin": av_sites, "libmpr.so": lm_sites},
+        "guards": {"av-cam.bin": av_guards, "libmpr.so": lm_guards},
+        "comment": "Track 3 FHD 50p/59.94p 3:2 A1-desc/A2-profile av-cam + ordered libmpr MPR-cave/L2/L4/hooks.",
+    }
+
+
+def emit_s3_manifest() -> None:
+    kit_dir = STUDIO_ROOT / "kits" / "a7s3_501"
+    man_path = kit_dir / "manifest.json"
+    man = json.loads(man_path.read_text(encoding="utf8"))
+
+    def meta(fn: str) -> tuple[str, int]:
+        data = (kit_dir / fn).read_bytes()
+        return hashlib.sha256(data).hexdigest(), len(data)
+
+    for sec in ("readonly", "steps"):
+        for k, entry in man.get(sec, {}).items():
+            if isinstance(entry, dict) and entry.get("file"):
+                fn = entry["file"]
+                if (kit_dir / fn).is_file():
+                    sha, sz = meta(fn)
+                    assert sz <= 65520, f"{fn} exceeds 65520B limit ({sz})"
+                    entry["sha256"] = sha
+                    entry["size"] = sz
+
+    extra_packs = {
+        "hfr_fallback": {
+            "label": "HFR 16:9 Auto-Fallback (24p-30p 3:2 + 50p/60p/120p 16:9)",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["mp4_3x2", "screen_3x2", "hdmi32", "fhd60_3x2"],
+            "apply_steps": ["R16", "R19"],
+            "putback_steps": ["R20", "R17"],
+            "summary": "Seamless 3:2 at <=30p and automatic stock 16:9 fallback at 50p/60p/120p (replaces mp4_3x2, screen_3x2, hdmi32)",
+        },
+        "high_bitrate_30p": {
+            "label": "High-Bitrate Long-GOP 29.97p (200M/300M)",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["fhd60_3x2"],
+            "apply_steps": ["T19"],
+            "putback_steps": ["T20"],
+            "summary": "Upgrades 13 XAVC HS/S Long-GOP 29.97p profiles to 200M/300M",
+        },
+        "fhd60_3x2": {
+            "label": "Experimental 1920x1280 2K 50p/59.94p 3:2 Open Gate",
+            "required": False,
+            "default_enabled": False,
+            "standalone": True,
+            "apply_steps": ["K5", "K16", "K29", "K19"],
+            "putback_steps": ["K20", "K30", "K17", "K6"],
+            "summary": "Standalone experimental 1920x1280 2K 50p/59.94p 3:2 binned open-gate mode (0x0ae0)",
+        },
+        "v60_cardspeed": {
+            "label": "V60 SD Card Unlock (All-Intra)",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["fhd60_3x2"],
+            "apply_steps": ["M19"],
+            "putback_steps": ["M20"],
+            "summary": "Lowers V90 card-speed threshold (600/1350 -> 400 Mbps) for XAVC S-I on V60 UHS-II cards",
+        },
+        "pal25_hevc": {
+            "label": "PAL 25p HEVC 10-bit",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["fhd60_3x2"],
+            "apply_steps": ["Y19"],
+            "putback_steps": ["Y20"],
+            "summary": "Patches XAVC S 4K 25p 100M slot in-RAM to HEVC 4:2:0 10-bit",
+        },
+        "pal25_hevc_422": {
+            "label": "PAL 25p HEVC 4:2:2 10-bit",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["pal25_hevc", "fhd60_3x2"],
+            "apply_steps": ["J19"],
+            "putback_steps": ["J20"],
+            "summary": "Patches XAVC S 4K 25p 4:2:2 10-bit VPC lookup in /usr/lib/appFw.so (VPC 2 -> 7) via volatile COW mprotect",
+        },
+        "nr_off": {
+            "label": "Spatial + Temporal NR Off",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["fhd60_3x2"],
+            "apply_steps": ["N16"],
+            "putback_steps": ["N17"],
+            "summary": "Disables internal spatial and temporal noise reduction for cleaner grain",
+        },
+        "desqueeze_osd": {
+            "label": "De-Squeeze AF & HDMI Tracking Overlays",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["fhd60_3x2"],
+            "apply_steps": ["D16"],
+            "putback_steps": ["D17"],
+            "summary": "Corrects AF/tracking box geometry on de-squeezed LCD and HDMI outputs",
+        },
+        "anamorphic_17_18x": {
+            "label": "1.7x / 1.8x Anamorphic De-Squeeze",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["fhd60_3x2"],
+            "apply_steps": ["X16"],
+            "putback_steps": ["X17"],
+            "summary": "Maps anamorphic 1.3x/2.0x presets to adaptive 1.7x/1.8x de-squeeze across LCD and HDMI",
+        },
+        "hdmi32_pro": {
+            "label": "HDMI Cinema OSD 3:2 + VDF Info",
+            "required": False,
+            "default_enabled": False,
+            "conflicts_with": ["fhd60_3x2"],
+            "apply_steps": ["P16"],
+            "putback_steps": ["P17"],
+            "summary": "Enables Cinema OSD 3:2 layout preservation when HDMI Info. Display is On",
+        },
+        "wildcard_menu": {
+            "label": "Experimental Wildcard Op-Customize Menu Slot",
+            "required": False,
+            "default_enabled": False,
+            "cold_boot_restore_only": True,
+            "conflicts_with": ["fhd60_3x2"],
+            "apply_steps": ["Z20"],
+            "putback_steps": [],
+            "summary": "Experimental Stage-1->Stage-2 unlinked RAM loader adding Operation Customize wildcard slot (cold boot restores)",
+        },
+    }
+    for pname, pval in extra_packs.items():
+        man["packs"][pname] = pval
+
+    extra_steps = [
+        ("Q19", 19, "Fused Safe Daily single-pass apply (L5/L6 + L16/S16 + V19 + C19)"),
+        ("Q20", 20, "Fused Safe Daily single-pass put back (C20 + V20 + S17/L17 + L6)"),
+        ("F19", 19, "Fused Cinema Full single-pass apply (L5/L6 + L16/S16/H16 + V19/B19/I19 + C19)"),
+        ("F20", 20, "Fused Cinema Full single-pass put back (C20 + I20/B20/V20 + H17/S17/L17 + L6)"),
+        ("R16", 16, "Apply HFR 16:9 auto-fallback coprocessor trampolines hfr_fallback_s3_501 (54 words, ordered)"),
+        ("R17", 17, "Put back HFR 16:9 auto-fallback coprocessor trampolines hfr_fallback_s3_501"),
+        ("R19", 19, "Apply HFR 16:9 auto-fallback main-processor tables + libmpr trampolines hfr_fallback_s3_501 (ordered)"),
+        ("R20", 20, "Put back HFR 16:9 auto-fallback main-processor tables + libmpr trampolines hfr_fallback_s3_501"),
+        ("T19", 19, "Apply 29.97p 200M/300M high-bitrate Long-GOP overlay og_highbitrate_30p_s3_501 (52 av-cam sites)"),
+        ("T20", 20, "Put back 29.97p 200M/300M high-bitrate Long-GOP overlay og_highbitrate_30p_s3_501"),
+        ("K5", 5, "Apply 2K 50p/59.94p 3:2 sensor tables + 0x0ae0 stored record og_fhd60_3x2_s3_501 (11 cpapp sites)"),
+        ("K6", 6, "Put back 2K 50p/59.94p 3:2 sensor tables + 0x0ae0 stored record og_fhd60_3x2_s3_501"),
+        ("K16", 16, "Apply 2K 50p/59.94p 3:2 coprocessor Size5/display trampolines og_fhd60_3x2_s3_501 (54 words, ordered)"),
+        ("K17", 17, "Put back 2K 50p/59.94p 3:2 coprocessor Size5/display trampolines og_fhd60_3x2_s3_501"),
+        ("K29", 29, "Apply 2K 50p/59.94p 3:2 av-cam A0-unit code + A3-clip data pages og_fhd60_3x2_s3_501"),
+        ("K30", 30, "Put back 2K 50p/59.94p 3:2 av-cam A0-unit code + A3-clip data pages og_fhd60_3x2_s3_501"),
+        ("K19", 19, "Apply 2K 50p/59.94p 3:2 av-cam A1/A2 profiles + libmpr trampolines og_fhd60_3x2_s3_501 (ordered)"),
+        ("K20", 20, "Put back 2K 50p/59.94p 3:2 av-cam A1/A2 profiles + libmpr trampolines og_fhd60_3x2_s3_501"),
+        ("M19", 19, "Apply V60 card-speed unlock v60_cardspeed_s3_501 (600/1350 -> 400 Mbps)"),
+        ("M20", 20, "Put back V60 card-speed unlock v60_cardspeed_s3_501 (600/1350 -> 400 Mbps)"),
+        ("Y19", 19, "Apply PAL 25p HEVC 10-bit pal25_hevc_s3_501 (XAVC S 4K 25p -> HEVC 10-bit)"),
+        ("Y20", 20, "Put back PAL 25p HEVC 10-bit pal25_hevc_s3_501"),
+        ("J19", 19, "Apply PAL 25p HEVC 4:2:2 10-bit pal25_hevc_422_s3_501 (VPC 2 -> 7 via COW mprotect)"),
+        ("J20", 20, "Put back PAL 25p HEVC 4:2:2 10-bit pal25_hevc_422_s3_501 (VPC 2 -> 7 via COW mprotect)"),
+        ("Z20", 20, "Experimental volatile RAM Operation Customize Wildcard slot 18 Stage-1/Stage-2 loader (cold boot >= 10s restores)"),
+        ("N16", 16, "Apply Spatial + Temporal NR Off (nr_off_s3_501)"),
+        ("N17", 17, "Put back Spatial + Temporal NR Off (nr_off_s3_501)"),
+        ("D16", 16, "Apply De-Squeeze AF + HDMI AF/Tracking overlays (desqueeze_af_s3_501)"),
+        ("D17", 17, "Put back De-Squeeze AF + HDMI AF/Tracking overlays (desqueeze_af_s3_501)"),
+        ("X16", 16, "Apply 1.7x/1.8x anamorphic de-squeeze (anamorphic_17_18x_s3_501)"),
+        ("X17", 17, "Put back 1.7x/1.8x anamorphic de-squeeze (anamorphic_17_18x_s3_501)"),
+        ("P16", 16, "Apply HDMI Cinema OSD 3:2 + VDF HDMI Info Display (hdmi32_pro_s3_501)"),
+        ("P17", 17, "Put back HDMI Cinema OSD 3:2 + VDF HDMI Info Display (hdmi32_pro_s3_501)"),
+    ]
+    for obsolete in ("E19", "E20"):
+        man["steps"].pop(obsolete, None)
+    for code, level, summary in extra_steps:
+        fn = f"libJit_s3_{code}.so"
+        sha, sz = meta(fn)
+        assert sz <= 65520, f"{fn} exceeds 65520B limit ({sz})"
+        man["steps"][code] = {
+            "file": fn,
+            "sha256": sha,
+            "size": sz,
+            "level": level,
+            "summary": summary,
+        }
+
+    probe_fn = "libJit_s3_cineprobe.so"
+    probe_sha, probe_sz = meta(probe_fn)
+    assert probe_sz <= 65520, f"{probe_fn} exceeds 65520B limit ({probe_sz})"
+    man["readonly"]["cineprobe"] = {
+        "file": probe_fn,
+        "sha256": probe_sha,
+        "size": probe_sz,
+        "level": 103,
+        "summary": "Read-only Cinema Line unlock probe (appFw .dynsym/xrefs/.bss + cpapp state)",
+    }
+
+    zprobe_fn = "libJit_s3_Zprobe.so"
+    zprobe_sha, zprobe_sz = meta(zprobe_fn)
+    assert zprobe_sz <= 65520, f"{zprobe_fn} exceeds 65520B limit ({zprobe_sz})"
+    man["readonly"]["Zprobe"] = {
+        "file": zprobe_fn,
+        "sha256": zprobe_sha,
+        "size": zprobe_sz,
+        "level": 104,
+        "summary": "Read-only a7S III Wildcard gate live probe (outputs /tmp/jiritsu/s3_wc_probe.txt)",
+    }
+
+    man["fused_presets"] = {
+        "safe_daily": {
+            "packs": ["core_open_gate", "mp4_3x2", "screen_3x2"],
+            "apply_step": "Q19",
+            "putback_step": "Q20",
+        },
+        "cinema_full": {
+            "packs": ["core_open_gate", "mp4_3x2", "screen_3x2", "hdmi32", "high_bitrate", "xavc_si"],
+            "apply_step": "F19",
+            "putback_step": "F20",
+        },
+    }
+    write_utf8_lf(man_path, json.dumps(man, indent=2) + "\n")
+    print(f"updated {man_path}: {len(man['steps'])} steps, {len(man['packs'])} packs, 2 fused_presets")
+
+
+def main() -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Generate a7S III 5.01 studio patch headers")
+    ap.add_argument("--emit-manifest", action="store_true", help="Update kits/a7s3_501/manifest.json with all new steps & packs")
+    args = ap.parse_args()
+    if args.emit_manifest:
+        emit_s3_manifest()
+        return
+
+    cp = (FW_DIR / "cpapp-b.bin").read_bytes()
+    av = (FW_DIR / "av-cam.bin").read_bytes()
+    lm = (FW_DIR / "libmpr.so").read_bytes()
+
+    l5_hdr, n_sites, n_offs, modes = emit_multi_rec_sites(cp, "ogsq_s3_v6", "expected_sites_ogsq_s3_v6.h", 0x15C)
+    print(f"wrote {l5_hdr}: {n_sites} cp_sites + {len(modes)} MULTI_REC modes ({n_offs} offs)")
+
+    v19 = load_mp_pack_v19(av, lm, include_mp4=True)
+    l19 = load_mp_pack_v19(av, lm, include_mp4=False)
+    v19_keys = {(b, off) for b in ("av-cam.bin", "libmpr.so") for off, _, _ in v19["sites"][b]}
+    b19 = load_mp_pack_b19(av, lm)
+    i19 = load_mp_pack_i19(av, lm, v19_keys)
+
+    notes = trim_cross_pack_guards([v19, l19, b19, i19])
+    for pk in (v19, l19, b19, i19):
+        hdr, stats = emit_mp_pack(pk, av, lm, notes)
+        print(f"wrote {hdr}: {stats}")
+
+    h_hdr, n_words, n_guards = emit_hdmi32_words(cp)
+    print(f"wrote {h_hdr}: {n_words} words, {n_guards} guards")
+
+    emit_s3_expected(cp, av, lm)
+    print("wrote s3_expected.h and s3_expected.json (s3read_v9: 25 cp_sites, 12 lm_sites, 101 av_sites)")
+
+    emit_fused_s3(cp, av, lm, v19, b19, i19)
+
+    # Track 1: R16/R17 + R19/R20 (hfr_fallback_s3_501)
+    r16_hdr, rw, rg = _emit_ordered_cp_words(cp, "hfr_fallback_s3_501", "expected_words_hfr_fallback_s3_501.h")
+    print(f"wrote {r16_hdr}: {rw} words, {rg} guards")
+    r19 = load_mp_pack_r19(av, lm, l19)
+    r19_hdr, r19_stats = emit_mp_pack(r19, av, lm, [], lm_ordered=True, mp_max_override=384)
+    print(f"wrote {r19_hdr}: {r19_stats}")
+
+    # Track 2: T19/T20 (og_highbitrate_30p_s3_501)
+    t19 = load_mp_pack_t19(av, lm)
+    for pk in (v19, l19, b19, i19, r19):
+        for so, sold, _ in pk["sites"]["av-cam.bin"]:
+            for go, gb in t19["guards"]["av-cam.bin"]:
+                assert not (go < so + len(sold) and so < go + len(gb)), f"T19 guard collides with {pk['name']}"
+        for go, gb in pk["guards"]["av-cam.bin"]:
+            for so, sold, _ in t19["sites"]["av-cam.bin"]:
+                assert not (go < so + len(sold) and so < go + len(gb)), f"{pk['name']} guard collides with T19"
+    t19_hdr, t19_stats = emit_mp_pack(t19, av, lm, [])
+    print(f"wrote {t19_hdr}: {t19_stats}")
+
+    # Track 3: K5/K6 + K16/K17 + K29/K30 + K19/K20 (og_fhd60_3x2_s3_501)
+    k5_hdr, kn_sites, kn_offs, kmodes = emit_fhd60_sites(cp)
+    print(f"wrote {k5_hdr}: {kn_sites} cp_sites (rec_ae0 sparse offs={kn_offs}) + {len(kmodes)} MULTI_REC mode")
+    k16_hdr, kw, kg = _emit_ordered_cp_words(cp, "og_fhd60_3x2_s3_501", "expected_words_og_fhd60_3x2_s3_501.h")
+    print(f"wrote {k16_hdr}: {kw} words, {kg} guards")
+    k29_hdr, kc, kd = emit_fhd60_ad(av)
+    print(f"wrote {k29_hdr}: {kc} code sites, {kd} data entries")
+    k19 = load_mp_pack_k19(av, lm)
+    k19_hdr, k19_stats = emit_mp_pack(k19, av, lm, [], lm_ordered=True, mp_max_override=384)
+    print(f"wrote {k19_hdr}: {k19_stats}")
+
+
+if __name__ == "__main__":
+    main()
