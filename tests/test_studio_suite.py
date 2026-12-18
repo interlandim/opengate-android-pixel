@@ -2155,11 +2155,11 @@ class Cxd90045CliTests(unittest.TestCase):
                     "--session-dir", str(sdir), "--json",
                 )
                 self.assertEqual(rc_app, 0, app)
-                want_def_apply = ["L5", "V19", "S16"] if body_id == "a7c_203" else ["L5"]
+                want_def_apply = ["L5", "V19", "S16"] if body_id == "a7c_203" else ["L5", "S16"]
                 self.assertEqual(app["steps_run"], want_def_apply)
 
-                def_packs = "core_open_gate,anamorphic_3x2,screen_3x2" if body_id == "a7c_203" else "core_open_gate"
-                want_def_put = ["S17", "V20", "L6"] if body_id == "a7c_203" else ["L6"]
+                def_packs = "core_open_gate,anamorphic_3x2,screen_3x2" if body_id == "a7c_203" else "core_open_gate,screen_3x2"
+                want_def_put = ["S17", "V20", "L6"] if body_id == "a7c_203" else ["S17", "L6"]
                 rc_put, put = run_cli(
                     "putback", "--body", body_id, "--packs", def_packs, "--mock-camera",
                     "--session-dir", str(sdir), "--json",
@@ -2231,12 +2231,16 @@ class Cxd90045UnicornEmuTests(unittest.TestCase):
         stock_libmpr = (fw_dir / "libmpr.so").read_bytes()
         stock_sen = (fw_dir / "libsencore.so").read_bytes()
         stock_jit = (fw_dir / "libJiritsu.so").read_bytes()
+        stock_lo = (fw_dir / "libObj.so").read_bytes() if body_id == "a7c_203" else b""
+        stock_vu = (fw_dir / "viewUnified2.so").read_bytes() if body_id in ("a7c_203", "zve10_203") else b""
 
         libmpr = bytearray(stock_libmpr)
 
         MPR_BASE = 0x40000000
         SEN_BASE = 0x41000000
         JIT_BASE = 0x42000000
+        LO_BASE = 0x43000000
+        VU_BASE = 0x45000000
         LOW_DDR_MAP = 0x5F000000
         DDR_PHYS = 0x035C6000
         DDR_MAP = 0x60000000
@@ -2299,10 +2303,32 @@ class Cxd90045UnicornEmuTests(unittest.TestCase):
                 f"{MPR_BASE:08x}-{MPR_BASE + len(stock_libmpr):08x} r-xp 00000000 00:00 0 /usr/lib/libmpr.so\n"
                 f"{SEN_BASE:08x}-{SEN_BASE + len(stock_sen):08x} r-xp 00000000 00:00 0 /usr/lib/libsencore.so\n"
                 f"{JIT_BASE:08x}-{JIT_BASE + len(stock_jit):08x} r-xp 00000000 00:00 0 /usr/lib/libJiritsu.so\n"
-            ).encode()
+            )
+            if body_id in ("a7c_203", "zve10_203"):
+                extra_libs = [(VU_BASE, stock_vu, "/usr/lib/viewUnified2.so")]
+                if body_id == "a7c_203":
+                    extra_libs.insert(0, (LO_BASE, stock_lo, "/usr/lib/libObj.so"))
+                for lib_base, lib_blob, lib_path in extra_libs:
+                    lp_off, = struct.unpack_from("<I", lib_blob, 28)
+                    lp_esz, lp_num = struct.unpack_from("<HH", lib_blob, 42)
+                    l_loads = []
+                    for li in range(lp_num):
+                        l_t, l_po, l_va, _pa, l_fs, l_ms, l_fl, _al = struct.unpack_from("<8I", lib_blob, lp_off + li * lp_esz)
+                        if l_t == 1:
+                            l_loads.append((l_po, l_va, l_fs, l_ms, l_fl))
+                    l_max = max(va + ms for _po, va, _fs, ms, _fl in l_loads)
+                    uc.mem_map(lib_base, ((l_max + 0xFFF) & ~0xFFF) + 0x1000)
+                    for l_po, l_va, l_fs, l_ms, l_fl in l_loads:
+                        uc.mem_write(lib_base + l_va, lib_blob[l_po : l_po + l_fs])
+                        perm = ("r" if l_fl & 4 else "-") + ("w" if l_fl & 2 else "-") + ("x" if l_fl & 1 else "-") + "p"
+                        maps_txt += (
+                            f"{lib_base + (l_va & ~0xFFF):08x}-"
+                            f"{lib_base + ((l_va + l_ms + 0xFFF) & ~0xFFF):08x} {perm} "
+                            f"{l_po & ~0xFFF:08x} 00:00 0 {lib_path}\n"
+                        )
             file_blobs = {
                 "/proc/cmdline": cmdline,
-                "/proc/self/maps": maps_txt,
+                "/proc/self/maps": maps_txt.encode(),
                 "/usr/lib/libmpr.so": stock_libmpr,
                 "/usr/lib/libsencore.so": stock_sen,
                 "/usr/lib/libJiritsu.so": stock_jit,
@@ -2313,6 +2339,10 @@ class Cxd90045UnicornEmuTests(unittest.TestCase):
                 "/proc/meminfo": b"",
                 "/proc/self/status": b"",
             }
+            if body_id == "a7c_203":
+                file_blobs["/usr/lib/libObj.so"] = stock_lo
+            if body_id in ("a7c_203", "zve10_203"):
+                file_blobs["/usr/lib/viewUnified2.so"] = stock_vu
             fds: dict[int, list] = {}
             next_fd = [10]
 
@@ -2647,11 +2677,13 @@ class Phase2HardeningAndPacksTests(unittest.TestCase):
             )
             self.assertTrue(res_w["ok"], res_w)
 
+        self.assertEqual(studio_cli._map_sony_usb_product("ILME-FX30"), ("fx30_601", False, None))
         self.assertEqual(studio_cli._map_sony_usb_product("ILME-FX3A"), ("fx3a_200", False, None))
         self.assertEqual(studio_cli._map_sony_usb_product("ILME-FX3"), ("fx3_702", False, None))
         self.assertEqual(studio_cli._map_sony_usb_product("ILCE-6700"), ("a6700_200", False, None))
+        self.assertEqual(studio_cli._map_sony_usb_product("ILCE-7M4"), ("a7iv_602", False, None))
 
-        for new_bid in ("fx3a_200", "a6700_200"):
+        for new_bid in ("fx3a_200", "fx3a_202", "fx30_601", "a6700_200", "a7iv_602"):
             self.assertIn(new_bid, loaded)
             with tempfile.TemporaryDirectory() as tmp:
                 rc_pre, pre_res = run_cli("preflight", "--body", new_bid, "--mock-camera", "--mock-state", "stock", "--session-dir", tmp, "--json")
@@ -2660,6 +2692,16 @@ class Phase2HardeningAndPacksTests(unittest.TestCase):
                 self.assertEqual(rc_app, 0, app_res)
                 rc_put, put_res = run_cli("putback", "--body", new_bid, "--packs", "mp4_3x2,screen_3x2", "--mock-camera", "--session-dir", tmp, "--json")
                 self.assertEqual(rc_put, 0, put_res)
+
+        # Standalone og_57k on a7iv_602 (mutually exclusive with 4K packs)
+        _, man_a7iv = loaded["a7iv_602"]
+        with self.assertRaises(ValueError):
+            studio_cli.resolve_pack_plan(man_a7iv, "apply", "og_57k,mp4_3x2")
+        steps_57k, active_57k = studio_cli.resolve_pack_plan(man_a7iv, "apply", "og_57k")
+        self.assertEqual(steps_57k, ["L13", "K5", "K16", "K19"])
+        self.assertEqual(active_57k, ["og_57k"])
+        put_57k, _ = studio_cli.resolve_pack_plan(man_a7iv, "putback", None, saved_active_packs=["og_57k"])
+        self.assertEqual(put_57k, ["K20", "K17", "K6", "L14"])
 
 
 if __name__ == "__main__":

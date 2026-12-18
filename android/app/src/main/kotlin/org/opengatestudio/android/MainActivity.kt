@@ -112,7 +112,10 @@ private enum class CameraBodyOption(val bodyId: String, val label: String, val f
     A7S3("a7s3_501", "a7S III", "5.01"),
     FX3("fx3_702", "FX3", "7.02"),
     FX3A("fx3a_200", "FX3A", "2.00"),
-    A6700("a6700_200", "a6700", "2.00")
+    FX3A_202("fx3a_202", "FX3A", "2.02"),
+    FX30("fx30_601", "FX30", "6.01"),
+    A6700("a6700_200", "a6700", "2.00"),
+    A7IV("a7iv_602", "a7 IV", "6.02")
 }
 
 private enum class ExpressPreset(
@@ -150,7 +153,13 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
     }
     var showAdvanced by remember { mutableStateOf(false) }
     var includeDdxbase by remember { mutableStateOf(false) }
-    val ddxbaseSupported = selectedBody == CameraBodyOption.A7S3
+    val ddxbaseSupported = selectedBody in setOf(
+        CameraBodyOption.ZVE1,
+        CameraBodyOption.A7S3,
+        CameraBodyOption.FX3,
+        CameraBodyOption.A7IV,
+        CameraBodyOption.FX30
+    )
     val effectivePacks = if (ddxbaseSupported && includeDdxbase) {
         selectedPreset.packs + "ddxbase"
     } else {
@@ -210,7 +219,20 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
             val ids = devs.joinToString(", ") { d ->
                 val pid = (d["idProduct"] as? Int) ?: 0
                 val name = (d["productName"] as? String)?.trim().orEmpty()
-                if (name.isNotEmpty()) "054c:%04x (%s)".format(pid, name) else "054c:%04x".format(pid)
+                val ifaces = (d["interfaces"] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                val ifaceDesc = ifaces.joinToString("+") { iface ->
+                    val num = (iface["number"] as? Int) ?: 0
+                    val cls = (iface["interfaceClass"] as? Int) ?: -1
+                    val proto = (iface["interfaceProtocol"] as? Int) ?: 0
+                    "if$num=cls$cls/proto%02x".format(proto)
+                }.ifEmpty { "no-ifaces" }
+                val perm = if ((d["hasPermission"] as? Boolean) == true) "yes" else "no"
+                val detail = listOfNotNull(
+                    name.ifEmpty { null },
+                    ifaceDesc,
+                    "perm=$perm"
+                ).joinToString(", ")
+                "054c:%04x (%s)".format(pid, detail)
             }
             "${devs.size} Sony USB device(s) detected: $ids"
         }
@@ -299,6 +321,15 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                     ) { ev: JSONObject ->
                         scope.launch(Dispatchers.Main) {
                             when (val kind = ev.optString("type")) {
+                                "companion_start" -> {
+                                    // Diagnostic header event persisted to JSONL; no UI noise needed.
+                                }
+                                "usb_diagnostic" -> {
+                                    val msg = ev.optString("message")
+                                    if (msg.isNotEmpty()) {
+                                        eventLog.add("USB DIAG: $msg")
+                                    }
+                                }
                                 "plan" -> {
                                     val stepsArr = ev.optJSONArray("steps")
                                     totalStepsCount = stepsArr?.length() ?: 1
@@ -316,6 +347,10 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                                         OpenGateForegroundService.updateStatus(context, statusHeadline)
                                     }
                                     eventLog.add("PROMPT: $statusHeadline")
+                                    val diag = ev.optString("diagnostic")
+                                    if (diag.isNotEmpty()) {
+                                        eventLog.add("USB DIAG: $diag")
+                                    }
                                 }
                                 "wait_movie_replug" -> {
                                     promptTitle = ev.optString("title", "Switch camera to Movie mode")
@@ -939,7 +974,11 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                         }
 
                         if (ddxbaseSupported) {
-                            val ddxbaseNote = "Dead/Hot-Pixel Fix (A7S III 5.01, experimental; credit: Maximapple)"
+                            val ddxbaseNote = if (selectedBody in setOf(CameraBodyOption.ZVE1, CameraBodyOption.FX30)) {
+                                "Dead/Hot-Pixel Fix (ddxbase, HW A/B verified, credit: Maximapple)"
+                            } else {
+                                "Dead/Hot-Pixel Fix (ddxbase, emulator verified, credit: Maximapple)"
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
                                     checked = includeDdxbase,
@@ -995,7 +1034,9 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                             onClick = {
                                 scope.launch {
                                     val exp = withContext(Dispatchers.IO) { bridge.exportBundle() }
-                                    if (exp.ok) {
+                                    if (exp.ok && exp.exportedCount == 0) {
+                                        exportNotice = "No session or diagnostic files recorded yet — run a check or apply first."
+                                    } else if (exp.ok) {
                                         val file = File(exp.zipPath)
                                         val uri = FileProvider.getUriForFile(
                                             context,
@@ -1029,7 +1070,7 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                         }
 
                         Text(
-                            text = "Legal & Licenses: Independent open-source tool (GPL-3.0-or-later; local v0.3.2 + A7S III pixel-fix build, based on OpenGate Studio and Arcane Lantern; includes MIT sony-pmca-re and GPL-3.0 ddxbase by Maximapple). Not affiliated with or endorsed by Sony Group Corporation. Provided AS-IS at your sole risk; USB service mode may affect manufacturer warranty.",
+                            text = "Legal & Licenses: Independent open-source tool (GPL-3.0-or-later; includes MIT sony-pmca-re and GPL-3.0 ddxbase by Maximapple). Not affiliated with or endorsed by Sony Group Corporation. Provided AS-IS at your sole risk; USB service mode may affect manufacturer warranty.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -14,15 +14,15 @@
   "readonly": {
     "check": {
       "file": "libJit_s3_check.so",
-      "sha256": "bf337c40a726059a2f38d3d2656fd6cb2a5663417ee7b4e5e3ef035335631fa9",
-      "size": 52752,
+      "sha256": "6006fef0d13d1a78d82d6a10cecade512dfa8779df59417774a6540b3002ba7a",
+      "size": 53792,
       "level": 101,
       "summary": "Coherent read-only preflight check (s3read_v9: 25 cp + 12 lm + 101 av sites)"
     },
     "dump": {
       "file": "libJit_s3_dump.so",
-      "sha256": "24a77b75a6fc8b8b47fa54c0171d232a728388979f135c262636a615f902e1ac",
-      "size": 56216,
+      "sha256": "2395f30037b294679f43c59691ff3137c45b6fb444586db878ad3f9095248be4",
+      "size": 57272,
       "level": 102,
       "summary": "Coherent read-only diagnostic dump + coprocessor pages (s3read_v9)"
     },
@@ -357,15 +357,15 @@
     },
     "V19": {
       "file": "libJit_s3_V19.so",
-      "sha256": "adbe96500c91f711af69eaf5b3a27e04d6b2b462d1691a68b31b50fc7886bf99",
-      "size": 29144,
+      "sha256": "3c303763d797d9769bd7c5cf83c15d918ad7d88b37589f3e5210091c4307e614",
+      "size": 29704,
       "level": 19,
       "summary": "Apply 23.98p/25p/29.97p encoder + native 3:2 MP4 container/NRT/playback ogfile2560_hs_s_s3_v3 (149 av-cam + 12 libmpr)"
     },
     "V20": {
       "file": "libJit_s3_V20.so",
-      "sha256": "3b03e636aa5e547a548a25339d328a506dd25c0cc94969877c046be0948a49b5",
-      "size": 29144,
+      "sha256": "c83a5fbb57b85daac9b256399d41c753177e6f55510642db24f6448a27ecbc3e",
+      "size": 29704,
       "level": 20,
       "summary": "Put back 23.98p/25p/29.97p encoder + native 3:2 MP4 container/NRT/playback ogfile2560_hs_s_s3_v3"
     },
@@ -399,15 +399,15 @@
     },
     "H16": {
       "file": "libJit_s3_H16.so",
-      "sha256": "d28b12828c61f30cf94c403dea0a4d132b68578a29aa83efd5631733735deac2",
-      "size": 17208,
+      "sha256": "ee2148db65b19a064a916a1ae7dae72af45daa187a64b60de1c54f10f80dc37a",
+      "size": 17224,
       "level": 16,
       "summary": "Apply 3:2 pillarboxed HDMI & anamorphic de-squeeze hdmi32_s3_501 (28 cpapp words)"
     },
     "H17": {
       "file": "libJit_s3_H17.so",
-      "sha256": "e69194ff319be2fd494b6ca872ee2a1f4f8935e1eb3b1b386a90c5c6a1ed976c",
-      "size": 17208,
+      "sha256": "99df6904248812a393278a172931c304d6c8ea64de93e1d9f65e0a99264e099f",
+      "size": 17240,
       "level": 17,
       "summary": "Put back 3:2 pillarboxed HDMI & anamorphic de-squeeze hdmi32_s3_501"
     },
@@ -427,56 +427,56 @@
     },
     "I19": {
       "file": "libJit_s3_I19.so",
-      "sha256": "be8fd51d4f5cfe1ec4c605ef45658b3ee7274813aa7fda8cb5003832c4439854",
-      "size": 24920,
+      "sha256": "e86f298573566f2cd7b6010defb1260523b103a6516bfe0db5c4ef80c4845a74",
+      "size": 25520,
       "level": 19,
       "summary": "Apply orthogonal XAVC S-I 3840x2560 (23.98p/25p/29.97p) delta og_xavcsi_addon_s3_501 (60 av-cam + 2 libmpr, incl. +0x56 dual-core split)"
     },
     "I20": {
       "file": "libJit_s3_I20.so",
-      "sha256": "89fbf1ff8ad3605fa19ce4649f943464b4c428278f29adf72f67596c9dfec603",
-      "size": 24920,
+      "sha256": "049f39478b45019b5b6cc436dfde4f665e8b24d70c265e5d7eb66efdcd47901b",
+      "size": 25520,
       "level": 20,
       "summary": "Put back orthogonal XAVC S-I 3840x2560 (23.98p/25p/29.97p) delta og_xavcsi_addon_s3_501"
     },
     "Q19": {
       "file": "libJit_s3_Q19.so",
-      "sha256": "9415c133e020b7e04d668d9cde04661dd6818847c29ba541ca0c52c3f66a275e",
-      "size": 47312,
+      "sha256": "20d4a0ba3e6c9bafd127c6b6d812b69c10a4d235d7b03b3aedf3c64ca8516107",
+      "size": 47584,
       "level": 19,
       "summary": "Fused Safe Daily single-pass apply (L5/L6 + L16/S16 + V19 + C19)"
     },
     "Q20": {
       "file": "libJit_s3_Q20.so",
-      "sha256": "31e3d5ecbaa7624cfbddf7b9120f06d569c9a110edf71782159a22bf58ab1dbf",
-      "size": 47168,
+      "sha256": "34d460d7648a00890795edbfff8db4b2706149b7395a082a3f5369535a7e8c55",
+      "size": 47424,
       "level": 20,
       "summary": "Fused Safe Daily single-pass put back (C20 + V20 + S17/L17 + L6)"
     },
     "F19": {
       "file": "libJit_s3_F19.so",
-      "sha256": "0b626b00293631ede7d318e260da35bea4a332d4d4d4568bd1e07bd1dd28a06d",
-      "size": 52032,
+      "sha256": "86eefe041bcd18b8a26f905c50e5dca15aa5d5d8617ae71e7e334eccf3d0e0bc",
+      "size": 52464,
       "level": 19,
       "summary": "Fused Cinema Full single-pass apply (L5/L6 + L16/S16/H16 + V19/B19/I19 + C19)"
     },
     "F20": {
       "file": "libJit_s3_F20.so",
-      "sha256": "47a6bad3afed4f582bb325f8a5527b20e3609ae9cc3d8840dc65379204518024",
-      "size": 51888,
+      "sha256": "ae59a074752b396e779ed615c214002609ac299f81519257932ed26b93c928c3",
+      "size": 52320,
       "level": 20,
       "summary": "Fused Cinema Full single-pass put back (C20 + I20/B20/V20 + H17/S17/L17 + L6)"
     },
     "R16": {
       "file": "libJit_s3_R16.so",
-      "sha256": "ea86640badb3c0c3bff49fbc8c1a70151356b990aad4f4fab93715726b5d4782",
+      "sha256": "dbe108ed5f75d051d038c1be9567705fa10be0813c64b1e9f3bd79e9a538e59b",
       "size": 17496,
       "level": 16,
       "summary": "Apply HFR 16:9 auto-fallback coprocessor trampolines hfr_fallback_s3_501 (54 words, ordered)"
     },
     "R17": {
       "file": "libJit_s3_R17.so",
-      "sha256": "acf88f71d6607cdbd4cdf90571bfd4e3fda022577c4ecd3c43705ffc9b6ac0fb",
+      "sha256": "ae0a82d3a7588f68f455e28b561dfd300e5195a5587f8a3849e822850767b540",
       "size": 17496,
       "level": 17,
       "summary": "Put back HFR 16:9 auto-fallback coprocessor trampolines hfr_fallback_s3_501"
@@ -525,14 +525,14 @@
     },
     "K16": {
       "file": "libJit_s3_K16.so",
-      "sha256": "7c6bcaac6ad007b57cf758d6913c9654bd43feec599403370313de192f745807",
+      "sha256": "aff133c150f67362406587a069779d533c8202b1ce7597a4377051c0b62a7dbc",
       "size": 17368,
       "level": 16,
       "summary": "Apply 2K 50p/59.94p 3:2 coprocessor Size5/display trampolines og_fhd60_3x2_s3_501 (54 words, ordered)"
     },
     "K17": {
       "file": "libJit_s3_K17.so",
-      "sha256": "4a902de3e939992ea49350731bcf6db115500a84c6f5afe87f421b0b31c4692e",
+      "sha256": "acf75658fb660768231515fc0d38647ae5ba209c80a9cd99b26dbc7a7c456eff",
       "size": 17368,
       "level": 17,
       "summary": "Put back 2K 50p/59.94p 3:2 coprocessor Size5/display trampolines og_fhd60_3x2_s3_501"
@@ -609,28 +609,28 @@
     },
     "X16": {
       "file": "libJit_s3_X16.so",
-      "sha256": "8efb763dcc212d1b55d699df3aea5e600808681d21a766dc64b26abdc9de998a",
+      "sha256": "ecd7307bcc25a5c67743f8092cb49e8940a5903f3f84e35207d08cfa6bc26c7f",
       "size": 17736,
       "level": 16,
       "summary": "Apply 1.7x/1.8x anamorphic de-squeeze (anamorphic_17_18x_s3_501)"
     },
     "X17": {
       "file": "libJit_s3_X17.so",
-      "sha256": "83297460e20f6fb2c3ffcfbd38281b7e420d0829322e2d0107eec8ebefa64d95",
+      "sha256": "c5249d3e1fc37d620fb164aef434acb0e12e4d72afd6887a2cc9d60015b1f5f3",
       "size": 17720,
       "level": 17,
       "summary": "Put back 1.7x/1.8x anamorphic de-squeeze (anamorphic_17_18x_s3_501)"
     },
     "P16": {
       "file": "libJit_s3_P16.so",
-      "sha256": "eb210dc0214c0e6bbf2a03f5f36b67f252789fcffaff61c9ff2372902a7ade46",
+      "sha256": "678b30b51c372f0843be1fac9c926e99d7eba7056b2cc3a342b7bc7b9eec1fe1",
       "size": 17640,
       "level": 16,
       "summary": "Apply HDMI Cinema OSD 3:2 + VDF HDMI Info Display (hdmi32_pro_s3_501)"
     },
     "P17": {
       "file": "libJit_s3_P17.so",
-      "sha256": "04101edfc2f1a2a1c71c557defa9c4a330c8fd1fa885beda82f626c9c73929ef",
+      "sha256": "405f8501562e38b46acca17eb275ddafdb3e34fed126bb9b85188a77a9c24816",
       "size": 17640,
       "level": 17,
       "summary": "Put back HDMI Cinema OSD 3:2 + VDF HDMI Info Display (hdmi32_pro_s3_501)"

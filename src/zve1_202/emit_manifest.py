@@ -34,7 +34,7 @@ def main() -> None:
         ("H17", 17, "Put back 3:2 pillarboxed HDMI & anamorphic de-squeeze hdmi32_zv_202"),
         ("B19", 19, "Apply 200M/300M high-bitrate Long-GOP overlay og_highbitrate_zv_202 (108 av-cam sites)"),
         ("B20", 20, "Put back 200M/300M high-bitrate Long-GOP overlay og_highbitrate_zv_202"),
-        ("I19", 19, "Apply orthogonal XAVC S-I 3840x2560 (23.98p/25p/29.97p) delta og_xavcsi_addon_zv_202 (30 av-cam + 2 libmpr, incl. +0x56 dual-core split)"),
+        ("I19", 19, "Apply orthogonal XAVC S-I 3840x2560 (23.98p/25p/29.97p) delta og_xavcsi_addon_zv_202 (36 av-cam + 2 libmpr, incl. +0x56 & +0xa7 Level 51->60)"),
         ("I20", 20, "Put back orthogonal XAVC S-I 3840x2560 (23.98p/25p/29.97p) delta og_xavcsi_addon_zv_202"),
         ("Q19", 19, "Fused Safe Daily single-pass apply (L13 + L5/L6 + L16/S16 + V19 + C19)"),
         ("Q20", 20, "Fused Safe Daily single-pass put back (C20 + V20 + S17/L17 + L6 + L14)"),
@@ -76,6 +76,10 @@ def main() -> None:
         ("A20", 20, "Put back ZV-E1 synthetic Shutter Angle volatile-RAM engine (shutter_angle_zv_202, 100% stock)"),
         ("E19", 19, "Apply ZV-E1 Cine EI / Quick / Base ISO 800/12800 + BK4 clamp (cineei_zv_202)"),
         ("E20", 20, "Put back ZV-E1 Cine EI / Quick / Base ISO 800/12800 + BK4 clamp (cineei_zv_202, 100% stock)"),
+        ("U16", 16, "Apply ddxbase step 1: 44-word Thumb-2 BASE redirect cave at 0xc44500 (ddxbase_zv_202_cave)"),
+        ("U17", 17, "Put back ddxbase step 2: zero 44-word cave at 0xc44500 (ddxbase_zv_202_cave)"),
+        ("W16", 16, "Apply ddxbase step 2: single atomic commit word at 0x8c1bb8 (ddxbase_zv_202_commit)"),
+        ("W17", 17, "Put back ddxbase step 1: revert single atomic commit word at 0x8c1bb8 (ddxbase_zv_202_commit)"),
     ]
 
     steps = {}
@@ -141,7 +145,7 @@ def main() -> None:
                 "putback_steps": ["V20"],
                 "fallback_apply_steps": ["L19"],
                 "fallback_putback_steps": ["L20"],
-                "summary": "Patches 23.98p/25p/29.97p encoder tables + 8 libmpr.so sites for native 3:2 MP4/NRT/playback (falls back to L19/L20)",
+                "summary": "Patches 23.98p/25p/29.97p encoder tables + 20 libmpr.so sites for native 3:2 MP4/NRT/playback (falls back to L19/L20)",
             },
             "screen_3x2": {
                 "label": "3:2 Rear LCD Fill & C2 Aspect Cycling",
@@ -307,6 +311,17 @@ def main() -> None:
                 "putback_steps": ["E20"],
                 "conflicts_with": ["fhd60_3x2"],
                 "summary": "Enables Cine EI / Cine EI Quick + Base ISO 800/12800 in RAM with BK4 <= 1 persistence clamp",
+            },
+            "ddxbase": {
+                "label": "Open-Gate Dead/Hot-Pixel Fix (ddxbase)",
+                "required": False,
+                "default_enabled": False,
+                "credit": "Maximapple (GPL-3.0-or-later)",
+                "hw_verified": True,
+                "apply_steps": ["U16", "W16"],
+                "putback_steps": ["W17", "U17"],
+                "conflicts_with": ["fhd60_3x2"],
+                "summary": "Atomic 2-step BASE (0x8000) defect-map redirect for open-gate modes (HW A/B proven on ZV-E1 2.02: 92->0 very bright hot pixels; credit Maximapple)",
             },
         },
         "fused_presets": {

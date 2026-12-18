@@ -55,7 +55,7 @@ BODIES = {
         "short": "fx3",
         "fw_dir": "fx3",
         "design_tag": "fx3_702",
-        "drv_global": 0x0100D740,
+        "drv_global": 0x0127B520,
         "cp_lo": 0x000C0000,
         "cp_hi": 0x02100000,
     },
@@ -63,7 +63,7 @@ BODIES = {
         "short": "s3",
         "fw_dir": "a7siii",
         "design_tag": "s3_501",
-        "drv_global": 0x01032940,
+        "drv_global": 0x012A4BA8,
         "cp_lo": 0x000C0000,
         "cp_hi": 0x02100000,
     },
@@ -71,7 +71,7 @@ BODIES = {
         "short": "zv",
         "fw_dir": "zve1",
         "design_tag": "zv_202",
-        "drv_global": 0x011D70D0,
+        "drv_global": 0x017F2728,
         "cp_lo": 0x000C0000,
         "cp_hi": 0x02700000,
     },
@@ -339,6 +339,8 @@ def _new_thumb_uc(cp_img: bytes) -> uc.Uc:
     mu.mem_map(0x100000, 0x2000000)  # covers 0x108000..0x2100000 (code + BSS)
     mu.mem_write(LOAD_BASE, cp_img)
     mu.mem_map(0x2100000, 0x800000)  # ZV-E1 BSS + stack workspace
+    for wrong_drv in (0x0100D740, 0x01032940, 0x011D70D0):
+        mu.mem_write(wrong_drv, b"\x00\x00")
     cpacr = mu.reg_read(c32.UC_ARM_REG_C1_C0_2)
     mu.reg_write(c32.UC_ARM_REG_C1_C0_2, cpacr | (0xF << 20))
     mu.reg_write(c32.UC_ARM_REG_FPEXC, 0x40000000)
@@ -826,6 +828,8 @@ class TestPacksIspHdmi(unittest.TestCase):
                 mu.reg_write(c32.UC_ARM_REG_R3, out_r)
                 mu.reg_write(c32.UC_ARM_REG_LR, stop)
                 mu.emu_start(sc["hdmi_fn"] | 1, stop, count=500)
+                self.assertEqual(mu.reg_read(c32.UC_ARM_REG_PC), stop, f"{body_id} hdmi_desqueeze_ratio did not return")
+                self.assertEqual(mu.reg_read(c32.UC_ARM_REG_SP), sp, f"{body_id} hdmi_desqueeze_ratio SP unbalanced")
                 return struct.unpack("<4H", mu.mem_read(out_r, 8))
 
             # 1. Open-gate 3:2 (drv=0x8c0 / 0x820): 1.8x -> 10/27 (800->296 LCD, 1920->712 HDMI); 1.7x -> 20/51 (800->312 LCD, 1920->752 HDMI)
@@ -836,9 +840,8 @@ class TestPacksIspHdmi(unittest.TestCase):
                 self.assertEqual(call_hdmi(bytes(cp), sc["c17"], 10, 2, drv)[3], 752)
                 self.assertEqual(call_hdmi(bytes(cp_with_p16), sc["c18"], 10, 2, drv)[3], 712)
                 self.assertEqual(call_hdmi(bytes(cp_with_p16), sc["c17"], 10, 2, drv)[3], 752)
-                if body_id == "zve1_202":
-                    self.assertEqual(call_hdmi(bytes(cp_with_h16), sc["c18"], 10, 2, drv)[3], 712)
-                    self.assertEqual(call_hdmi(bytes(cp_with_h16), sc["c17"], 10, 2, drv)[3], 752)
+                self.assertEqual(call_hdmi(bytes(cp_with_h16), sc["c18"], 10, 2, drv)[3], 712)
+                self.assertEqual(call_hdmi(bytes(cp_with_h16), sc["c17"], 10, 2, drv)[3], 752)
 
             # 2. Stock 16:9 / HFR (drv=0xae0 / 0x800): 1.8x -> 5/16 (800->252 LCD, 1920->600 HDMI); 1.7x -> 45/136 (800->264 LCD, 1920->636 HDMI)
             for drv in (0xAE0, 0x800, 0xAA0):

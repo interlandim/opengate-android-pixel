@@ -1,39 +1,27 @@
-OpenGate Studio Pixel Build 2 — December 13, 2026
+Current-source Android pixel build — December 18, 2026
 
-Install OpenGate-Studio-Pixel-2.apk over the prior custom APK; the signing key
-is the same. No uninstall should be required for the prior custom build.
-Version: 0.3.2-pixel-local2, versionCode 5.
+Install OpenGate-Studio-Current-Pixel.apk over custom Build 2; same signing key.
+Choose a7S III 5.01 > Advanced & Logs > Dead/Hot-Pixel Fix, then apply a preset.
+The checkbox starts off; selected pixel pack is included in apply and restore.
 
-Choose a7S III 5.01 > Advanced & Logs > Dead/Hot-Pixel Fix. The option starts
-OFF and combines with the selected preset and Restore Stock. No FX2 support.
+Current upstream base: ae40d824982fb847ad89943a8c10a04cb55e99b5.
+Version: 0.3.3-current-pixel, versionCode 6. No FX2 support.
+Current upstream USB JSON bridge, cache resets, chunking and diagnostics used.
+Local startup permission repair retained; desktop persistent import made lazy
+to repair Android packaging. No persistent-install feature added to Android.
+Camera payload bytes and firmware guards unchanged.
 
-FIX
-USB permission is requested before the connected-device service starts.
-The engine cannot begin until service readiness is acknowledged. USB permission
-PendingIntents are scoped to this app for Android 14+. Startup errors stay in
-the app instead of terminating it. No firmware guards or camera patch bytes
-were weakened or changed.
+Tests: three Android emulator instrumentation tests passed. They cover actual
+Apply button/no-camera failure without crash, simulated A7S III pixel Apply and
+Restore, and real Kotlin/Java objects passed through Chaquopy into PMCA camera
+enumeration over repeated MSC/service/MSC transitions. The old Java-proxy bridge
+failed that descriptor recognition test. Descriptor tests send zero USB data.
+Nine Python Android companion tests passed. APK signature verified and pixel
+payload hashes match upstream. No physical Fold8/USB camera test was performed.
+Emulator detection tests do not prove real camera service handoff or recording.
 
-TESTS
-Android 15/API 35 ARM64 emulator: previous APK reproduced a connectedDevice
-foreground-service SecurityException when Apply was pressed without USB
-permission. Rebuilt APK passed 2 UI instrumentation tests: repeated live Apply
-with no camera remains open and reports a clear error; simulated A7S III Apply
-with pixel checkbox records U16/W16 and Restore Stock records W17/U17.
-No physical camera was connected to these tests.
-11 Android unit tests passed. Python suite: 181 tests, 33 optional-dependency
-skips, no failures. Finished APK signature and embedded payload hashes verified.
+Based on OpenGate Studio / Jeromy Kovatana, Arcane Lantern
+https://github.com/ArcaneLantern, Maximapple, Sony-PMCA-RE / ma1co and contributors
+in THIRD_PARTY_NOTICES.md. Source and licenses preserved. Custom build.
 
-LIMITATIONS
-This does not prove physical USB behavior on the user's Galaxy Z Fold8.
-No real phone installation or camera write was performed for this build.
-The pixel payload remains Studio's 44-word upstream variant; it is not the
-39-word Mac patch tested earlier. Verify actual camera firmware is 5.01.
-
-Based on OpenGate Studio by Jeromy Kovatana and Arcane Lantern's work,
-https://github.com/ArcaneLantern. Pixel fix by Maximapple; Sony-PMCA-RE by ma1co.
-GPL-3.0-or-later; original source headers, LICENSE and third-party notices
-preserved. Source and LOCAL-CHANGES.txt included. Not an official release
-or endorsement by those authors or Sony.
-
-All 266 supplied helpers also rebuilt to their pinned hashes in the upstream clean-room stub verification; no firmware files or camera needed.
+Full current-source Python suite: 223 tests, 51 optional-dependency skips, no failures.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "release_maturity": "v0.3.2-alpha (7-Body Express & Cinema Release)",
+  "release_maturity": "v0.3.4-alpha (10-Body Express & Cinema Release)",
   "status_legend": {
     "yes": "Verified with published artifact or offline check",
     "partial": "Partial/upstream hardware report or architectural evidence; full Studio conformance bundle pending",
@@ -26,7 +26,7 @@
       "model_id": "ZV-E1",
       "firmware": "2.02",
       "version_txt": "32000_08.2025101101",
-      "helper_count": 66
+      "helper_count": 70
     },
     "a7s3_501": {
       "camera": "Sony a7S III",
@@ -40,7 +40,7 @@
       "model_id": "ILME-FX3 (not FX3A)",
       "firmware": "7.02",
       "version_txt": "39180_21.2025122503",
-      "helper_count": 55
+      "helper_count": 59
     },
     "fx3a_200": {
       "camera": "Sony FX3A",
@@ -49,12 +49,33 @@
       "version_txt": "39181_03.2025080201",
       "helper_count": 41
     },
+    "fx3a_202": {
+      "camera": "Sony FX3A",
+      "model_id": "ILME-FX3A",
+      "firmware": "2.02",
+      "version_txt": "39181_05.2025122504",
+      "helper_count": 41
+    },
+    "fx30_601": {
+      "camera": "Sony FX30",
+      "model_id": "ILME-FX30",
+      "firmware": "6.01",
+      "version_txt": "31182_15.2025122501",
+      "helper_count": 31
+    },
     "a6700_200": {
       "camera": "Sony a6700",
       "model_id": "ILCE-6700",
       "firmware": "2.00",
       "version_txt": "32001_06.2025052401",
-      "helper_count": 19
+      "helper_count": 21
+    },
+    "a7iv_602": {
+      "camera": "Sony a7 IV",
+      "model_id": "ILCE-7M4",
+      "firmware": "6.02",
+      "version_txt": "30181_18.2026041801",
+      "helper_count": 29
     },
     "a7c_203": {
       "camera": "Sony a7C",
@@ -68,7 +89,7 @@
       "model_id": "ZV-E10",
       "firmware": "2.03",
       "version_txt": "30110_06.2026060501",
-      "helper_count": 8
+      "helper_count": 10
     }
   },
   "profiles": [
@@ -76,22 +97,15 @@
       "id": "safe_daily_3x2",
       "label": "Safe Daily 3:2 (Recommended)",
       "tier": "recommended",
-      "packs": [
-        "core_open_gate",
-        "mp4_3x2",
-        "screen_3x2"
-      ],
+      "packs": ["core_open_gate", "mp4_3x2", "screen_3x2"],
       "fps": "23.98p / 25p (PAL) / 29.97p",
-      "notes": "Smallest volatile RAM footprint; 23.98p open-gate core is hardware-reported across ZV-E1 (PR #8), a7S III (#3/#7), and FX3 (#5/#10)."
+      "notes": "Smallest volatile RAM footprint; 23.98p open-gate core is hardware-reported across ZV-E1 (PR #8), a7S III (#3/#7), FX3 (#5/#10), and FX3A 2.02 (opengate-studio#8)."
     },
     {
       "id": "hfr_fallback_daily",
       "label": "HFR Auto-Fallback Dual-Aspect (Track 1)",
       "tier": "experimental",
-      "packs": [
-        "core_open_gate",
-        "hfr_fallback"
-      ],
+      "packs": ["core_open_gate", "hfr_fallback"],
       "fps": "3:2 <=30p + automatic 16:9 at 50p/60p/120p",
       "notes": "Replaces mp4_3x2/screen_3x2/hdmi32 so 50p/60p/120p switches fall back cleanly to 16:9 instead of crashing; Unicorn AArch64 verified, awaiting hardware capture proof."
     },
@@ -105,6 +119,7 @@
         "desqueeze_osd",
         "anamorphic_17_18x",
         "nr_off",
+        "ddxbase",
         "high_bitrate",
         "high_bitrate_30p",
         "xavc_si",
@@ -115,7 +130,10 @@
         "shutter_angle",
         "cine_ei",
         "fhd60_3x2",
+        "fhd60_oversample",
+        "og_57k",
         "fx3_playback",
+        "fx30_playback",
         "zv_ftp_ram",
         "wildcard_menu"
       ],
@@ -332,7 +350,7 @@
         "long_take_verified": "no",
         "field_ready": "no"
       },
-      "notes": "28 cpapp-b.bin words verified offline; awaiting external monitor hardware check."
+      "notes": "30 cpapp-b.bin words verified offline; awaiting external monitor hardware check."
     },
     {
       "body_id": "a7s3_501",
@@ -458,7 +476,7 @@
         "long_take_verified": "no",
         "field_ready": "no"
       },
-      "notes": "18 cpapp-b.bin words verified offline; recommended way to run anamorphic de-squeeze while keeping Sony AF active."
+      "notes": "20 cpapp-b.bin words verified offline; recommended way to run anamorphic de-squeeze while keeping Sony AF active."
     },
     {
       "body_id": "fx3_702",
@@ -923,6 +941,111 @@
       "notes": "FX3A 2.00 full Studio extension suite (L5..T20, R16..K20, Q19/F19); Capstone & clean-room byte-verified offline, awaiting hardware clips."
     },
     {
+      "body_id": "fx3a_202",
+      "firmware": "2.02",
+      "fps": "23.98p",
+      "codec": "XAVC HS / S / S-I 4K",
+      "pack": "core_open_gate + mp4_3x2 + screen_3x2",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "yes",
+        "clip_xml_validated": "yes",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Hardware-verified 23.98p Safe Daily 3:2 (Q19 apply, 3:2 LCD confirmed) per jeromykovatana/opengate-studio#8 (a-katai): C4177.MP4 and C4178.MP4 pass bionz_clip_check.py ok=true (3840x2560, tkhd/VPRF/XML 3:2, rtmd gyro 12.336 ms readout, 0.0 ms drift, XAVC S 4K 4:2:2 10-bit 107.3 Mb/s); Gyroflow, Catalyst, NLE, playback, and soak pending."
+    },
+    {
+      "body_id": "fx3a_202",
+      "firmware": "2.02",
+      "fps": "25p / 29.97p",
+      "codec": "XAVC HS / S / S-I 4K",
+      "pack": "core_open_gate + mp4_3x2 + screen_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "ILME-FX3A 2.02 (39181_05.2025122504) 25p / 29.97p: Unicorn AArch64 + Thumb-2 verified, awaiting HW clips (23.98p HW-verified in #8)."
+    },
+    {
+      "body_id": "fx3a_202",
+      "firmware": "2.02",
+      "fps": "23.98p-120p",
+      "codec": "HFR / High-Bitrate / V60 / NR Off / HDMI / 2K 60p",
+      "pack": "hdmi32 / high_bitrate / high_bitrate_30p / xavc_si / hfr_fallback / fhd60_3x2 / v60_cardspeed / nr_off",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "FX3A 2.02 full Studio extension suite (L5..T20, R16..K20, Q19/F19); Unicorn AArch64 + Thumb-2 verified offline, awaiting hardware clips."
+    },
+    {
+      "body_id": "fx30_601",
+      "firmware": "6.01",
+      "fps": "23.98p / 25p / 29.97p / 50p (PAL)",
+      "codec": "XAVC HS / S / S-I 4K",
+      "pack": "core_open_gate + mp4_3x2 + screen_3x2",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "partial",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "ILME-FX30 6.01 (31182_15.2025122501): 3840x2560 4K 3:2 with branchless guarded NRT XML (0x250290..0x2502c8), 50p Long-GOP UseCore=2 (HS 4:2:2 50p stop/restart caveat), stock DMM 0x57f, and Q19/Q20 Safe Daily fused; Unicorn AArch64 + Thumb-2 verified."
+    },
+    {
+      "body_id": "fx30_601",
+      "firmware": "6.01",
+      "fps": "23.98p / 25p / 29.97p (and 50p/59.94p oversampled HD)",
+      "codec": "HDMI / Playback / XAVC S-I / V60 / NR Off / 1080p 6K-OS",
+      "pack": "hdmi32 / fx30_playback / xavc_si / v60_cardspeed / nr_off / fhd60_oversample",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "partial",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "partial",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "FX30 6.01 full suite (27 .so helpers): Unicorn-verified hdmi32, fx30_playback (HW playback fix #27), xavc_si, v60_cardspeed, nr_off, and standalone fhd60_oversample (gudelgado1). og_57k is intentionally omitted because upstream K16 (0x155d630) writes inside CamShadow NVRAM BKID 0x00030072."
+    },
+    {
       "body_id": "a6700_200",
       "firmware": "2.00",
       "fps": "23.98p / 25p / 29.97p / 50p (PAL)",
@@ -941,7 +1064,7 @@
         "long_take_verified": "no",
         "field_ready": "no"
       },
-      "notes": "ILCE-6700 2.00 (32001_06.2025052401): 5952x3968 APS-C 3:2 -> 3840x2560 across 5 sensor modes, DMM WB growth, LCD fill & AF frames, PAL 50p UseCore=2 + Safe Daily Q19/Q20, awaiting HW test."
+      "notes": "ILCE-6700 2.00 (32001_06.2025052401): 5952x3968 APS-C 3:2 -> 3840x2560 across 5 sensor modes, DMM WB growth, LCD fill & AF frames, PAL 50p UseCore=2 (caveat: avoid XAVC HS 4:2:2 50p, which triggers a camera restart) + Safe Daily Q19/Q20, awaiting HW test."
     },
     {
       "body_id": "a6700_200",
@@ -965,6 +1088,27 @@
       "notes": "a6700 2.00 M19/M20 V60 card-speed unlock + N16/N17 Spatial/Temporal NR Off verified offline, awaiting hardware test."
     },
     {
+      "body_id": "a6700_200",
+      "firmware": "2.00",
+      "fps": "50p / 59.94p",
+      "codec": "XAVC HS / S HD (1080p)",
+      "pack": "fhd60_oversample",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Standalone L41/L42 1080p 50p/59.94p 6K oversampling (0x0B20->0x0820 on stock sensor window; mutually exclusive with core_open_gate; credit: gudelgado1, GPL-3.0), Capstone + Unicorn ARM32/ARM64 verified offline, awaiting hardware test."
+    },
+    {
       "body_id": "a7c_203",
       "firmware": "2.03",
       "fps": "23.98p",
@@ -983,7 +1127,7 @@
         "long_take_verified": "no",
         "field_ready": "no"
       },
-      "notes": "BIONZ X CXD90045 ARM32 Kit v4 DFE-matched full 6000x4000 3:2 (ogdfe_a7c_v5 L5/L6: D=+624 lines, NTSC/PAL T14 auto-detect) squeezed into 3840x2160, plus anamorphic_3x2 (V19/V20: tkhd 3240x2160, VPRF SAR 27:32, XML 3:2, rtmd preserved, default ON), screen_3x2 (S16/S17: LCD 640x428 & EVF 1024x684 3:2 live view + AF boxes, HDMI clean, default ON), and optional dfe_diag_guard (S1/S2), movie_nr_off (M1/M2), and scinetone_gamma (C1/C2)."
+      "notes": "BIONZ X CXD90045 ARM32 Kit v10 DFE-matched full 6000x4000 3:2 (ogdfe_a7c_v5 L5/L6: D=+624 lines, NTSC/PAL T14 auto-detect) squeezed into 3840x2160, plus anamorphic_3x2 (V19/V20: tkhd 3240x2160, VPRF SAR 27:32, XML 3:2, rtmd preserved, default ON), screen_3x2 (S16/S17 lcd32_a7c_v7: av-cam.bin VdfInputCmdSetYuvLayoutOption 0x169134 LCD slot[1] + EVF slot[13] isCrop=2 + SMP cache sync + viewUnified2.so grid & Movie-only 3:2 AF corner brackets (68, 29, 504, 422); LCD & EVF 3:2 live view hardware-verified on ILCE-7C 2.03 + L5+V19+S16 / S17+V20+L6 express round-trip verified; default ON), and optional dfe_diag_guard (S1/S2), movie_nr_off (M1/M2), and scinetone_gamma (C1/C2)."
     },
     {
       "body_id": "a7c_203",
@@ -1012,7 +1156,7 @@
       "fps": "23.98p",
       "codec": "XAVC S 4K 100M",
       "pack": "core_open_gate",
-      "tier": "recommended",
+      "tier": "experimental",
       "evidence": {
         "byte_verified": "yes",
         "emulator_verified": "yes",
@@ -1025,7 +1169,28 @@
         "long_take_verified": "no",
         "field_ready": "no"
       },
-      "notes": "BIONZ X CXD90045 ARM32 L5/L6: 6000x4000 full-height sensor readout squeezed into 3840x2160 container (1.185x post vertical de-squeeze)."
+      "notes": "BIONZ X CXD90045 (IMX284) ARM32: USB preflight/L5 apply/Movie-mode dump hardware-verified on 2.03 (#1), but current ogsq_zve10_v1 patches only the 16-site dfe_drv geometry record (0x8A6654) and leaves IMX284 register matrix (0xFF5D34), FE scaler records (0x8A1790/0x8A2750), single-channel DFE lists (0x8AB02C..0x8AD218), and timing_rom (0x8B2A00/0x8B2C28) stock — so 4K 23.98p stays stock 16:9 (40.461 ms). Expanded read-only dump now captures those stages for the full readout port."
+    },
+    {
+      "body_id": "zve10_203",
+      "firmware": "2.03",
+      "fps": "23.98p",
+      "codec": "Live View",
+      "pack": "screen_3x2",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "na",
+        "gyroflow_verified": "na",
+        "catalyst_verified": "na",
+        "nle_verified": "na",
+        "playback_verified": "na",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "lcd32_zve10_v1 (S16/S17, default ON): 640x428 3:2 Movie live view on Rear LCD via BSS-independent av-cam.bin VdfInputCmdSetYuvLayoutOption 0x163FCC hook (r7->vt[+0x8dc](r7) LCD slot[1] & EVF slot[13] isCrop=2 + SMP cache sync) plus 32 viewUnified2.so grid & Movie AF bracket sites (0x7DEEB6 + double/u32/AF tables), leaving HDMI, S&Q, Stills, Magnifier & Playback untouched; Unicorn ARM32/Thumb-2 verified, awaiting ZV-E10 2.03 HW test."
     },
     {
       "body_id": "zve10_203",
@@ -1052,22 +1217,169 @@
       "body_id": "a7iv_602",
       "firmware": "6.02",
       "fps": "23.98p / 25p / 29.97p",
-      "codec": "Clip Inspector Only",
-      "pack": "Upstream a7iv-open-gate-test",
-      "tier": "external",
+      "codec": "XAVC HS / S 4K",
+      "pack": "core_open_gate + mp4_3x2 + screen_3x2",
+      "tier": "experimental",
       "evidence": {
-        "byte_verified": "na",
-        "emulator_verified": "na",
-        "hardware_recorded": "na",
-        "clip_xml_validated": "partial",
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "ILCE-7M4 6.02 (30181_18.2026041801): 3840x2560 4K 3:2 (L13+L5+L16, V19 native 3:2 MP4/NRT/playback, S16 rear LCD fill + AF frames, Q19/Q20 Safe Daily fused); Unicorn AArch64 + Thumb-2 verified, awaiting HW test."
+    },
+    {
+      "body_id": "a7iv_602",
+      "firmware": "6.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "Live View",
+      "pack": "nr_off",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "na",
         "gyroflow_verified": "na",
         "catalyst_verified": "na",
         "nle_verified": "na",
         "playback_verified": "na",
-        "long_take_verified": "na",
-        "field_ready": "na"
+        "long_take_verified": "no",
+        "field_ready": "no"
       },
-      "notes": "Studio inspects a7 IV 3840x2560 and 5760x3840 clips; patching remains in upstream a7iv-open-gate-test."
+      "notes": "a7 IV 6.02 N16/N17 Spatial + Temporal NR Off verified in Unicorn AArch64 + Thumb-2 offline, awaiting HW test."
+    },
+    {
+      "body_id": "a7iv_602",
+      "firmware": "6.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC S / HS 4K 300M M=1 (5760x3840 3:2)",
+      "pack": "og_57k",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "a7 IV 6.02 standalone 5.7K (5760x3840 1:1 sensor readout L13+K5+K16+K19, XAVC S/HS 300M M=1, mutually exclusive with 4K core_open_gate & mp4_3x2); Unicorn AArch64 verified, awaiting HW test. SAFETY WARNING: K16 unit-count (0x143c9b8) writes inside CamShadow NVRAM backup BKID 0x00030072 — always run K17 putback before a normal power-off."
+    },
+    {
+      "body_id": "zve1_202",
+      "firmware": "2.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S / S-I 4K (DDX)",
+      "pack": "ddxbase",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "yes",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Open-gate dead/hot-pixel BASE (0x8000) redirect (U16->W16, 44-word cave 0xc44500, commit 0x8c1bb8; credit Maximapple GPL-3.0). HW A/B proven on 3840x2560 PAL ZV-E1 2.02 (zve1#34, ISO 12800 dark-frame: very bright 92->0, bright 301->1, medium 729->7, faint 1,352->32, peak 64,824->22,953) + ARM64 & Thumb-2 Unicorn verified (4224x2816 h=2832 +8-row rect.y_off fix per zve1#49@b8ad165 is offline-emulated)."
+    },
+    {
+      "body_id": "fx3_702",
+      "firmware": "7.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S / S-I 4K (DDX)",
+      "pack": "ddxbase",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Open-gate dead/hot-pixel BASE (0x8000) redirect (U16->W16, 44-word cave 0xacaf40, commit 0x79655c; credit Maximapple GPL-3.0). Byte + ARM64 ELF + ARM32 Thumb-2 Unicorn verified (fx3#24 + 4224x2816 +8-row fix @ d9b3363); awaiting physical FX3 capture."
+    },
+    {
+      "body_id": "a7s3_501",
+      "firmware": "5.01",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S / S-I 4K (DDX)",
+      "pack": "ddxbase",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Open-gate dead/hot-pixel BASE (0x8000) redirect (U16->W16, 44-word cave 0xae3f40, commit 0x7abe34; credit Maximapple GPL-3.0). Byte + ARM64 ELF + ARM32 Thumb-2 Unicorn verified (a7siii#14 + 4224x2816 +8-row fix @ 59d887f); awaiting physical a7S III capture."
+    },
+    {
+      "body_id": "a7iv_602",
+      "firmware": "6.02",
+      "fps": "23.98p / 25p / 29.97p",
+      "codec": "XAVC HS / S / S-I 4K (DDX)",
+      "pack": "ddxbase",
+      "tier": "experimental",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "no",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Open-gate dead/hot-pixel BASE (0x8000) redirect (U16->W16, cave 0xb10f40, commit 0x7d9ea4; credit Maximapple GPL-3.0). Byte + ARM64 ELF Unicorn verified (a7iv#20); awaiting physical a7 IV capture."
+    },
+    {
+      "body_id": "fx30_601",
+      "firmware": "6.01",
+      "fps": "23.98p / 25p / 29.97p / 50p",
+      "codec": "XAVC HS / S / S-I 4K (DDX)",
+      "pack": "ddxbase",
+      "tier": "recommended",
+      "evidence": {
+        "byte_verified": "yes",
+        "emulator_verified": "yes",
+        "hardware_recorded": "yes",
+        "clip_xml_validated": "no",
+        "gyroflow_verified": "no",
+        "catalyst_verified": "no",
+        "nle_verified": "no",
+        "playback_verified": "no",
+        "long_take_verified": "no",
+        "field_ready": "no"
+      },
+      "notes": "Open-gate dead/hot-pixel BASE (0x8000) redirect + sub-quad X shifter (U16->W16, 133-word dual cave 0xb79dc0, commits 0x723c8c + 0x825bb4; credit Maximapple GPL-3.0). HW A/B + 61-min endurance proven on NTSC FX30 6.01 for 4K (y_off=96) and 5.7K (y_off=94) per fx30#46 (PR #35) + ARM64 & Thumb-2 Unicorn verified."
     },
     {
       "body_id": "zve10m2_102",

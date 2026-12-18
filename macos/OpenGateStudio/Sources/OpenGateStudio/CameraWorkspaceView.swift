@@ -367,6 +367,12 @@ public struct CameraWorkspaceView: View {
                     ? "6000x4000 3:2 readout · Auto-desqueeze MP4 & Gyro"
                     : "6000x4000 3:2 readout in XAVC S 4K 24p"
             }
+            if appState.selectedBodyId == "zve10_203" {
+                let hasScreen = appState.selectedPacks.contains("screen_3x2")
+                return hasScreen
+                    ? "Experimental dfe_drv 3:2 + 3:2 Rear LCD live view (S16)"
+                    : "6000x4000 3:2 readout in XAVC S 4K 24p"
+            }
             if isBionzX {
                 return "6000x4000 3:2 readout in XAVC S 4K 24p"
             }
@@ -491,7 +497,7 @@ public struct CameraWorkspaceView: View {
 
     private func secondaryActionsRow(stage: CameraWorkflowStage) -> some View {
         let experimentalActive = appState.selectedPacks.contains(where: {
-            ["raster_2560", "dfe_diag_guard", "movie_nr_off", "scinetone_gamma", "hdmi32", "high_bitrate", "xavc_si", "fx3_playback"].contains($0)
+            ["raster_2560", "dfe_diag_guard", "movie_nr_off", "scinetone_gamma", "hdmi32", "high_bitrate", "xavc_si", "fx3_playback", "fx30_playback"].contains($0)
         })
 
         return HStack(spacing: 12) {
@@ -711,6 +717,7 @@ public struct CameraWorkspaceView: View {
     private var visibleModularPackIds: [String] {
         let bodyExclusive: Set<String> = [
             "fx3_playback",
+            "fx30_playback",
             "anamorphic_3x2",
             "dfe_diag_guard",
             "movie_nr_off",
@@ -718,10 +725,13 @@ public struct CameraWorkspaceView: View {
             "hfr_fallback",
             "high_bitrate_30p",
             "fhd60_3x2",
+            "fhd60_oversample",
+            "og_57k",
             "v60_cardspeed",
             "pal25_hevc",
             "pal25_hevc_422",
             "nr_off",
+            "ddxbase",
             "desqueeze_osd",
             "anamorphic_17_18x",
             "hdmi32_pro",
@@ -743,7 +753,13 @@ public struct CameraWorkspaceView: View {
     private var requiredCorePackRow: some View {
         let desc = ModularPackDescriptor.descriptor(for: "core_open_gate", bodyId: appState.selectedBodyId)
         let steps = appState.selectedBody?.packs["core_open_gate"]?.applySteps.joined(separator: " -> ") ?? "L13 -> L5 -> L16"
-        let bypassedByStandalone = appState.isPackEnabled("fhd60_3x2")
+        let bypassedByFhd60 = appState.isPackEnabled("fhd60_3x2")
+        let bypassedByOversample = appState.isPackEnabled("fhd60_oversample")
+        let bypassedBy57k = appState.isPackEnabled("og_57k")
+        let bypassedByStandalone = bypassedByFhd60 || bypassedByOversample || bypassedBy57k
+        let pillLabel = bypassedBy57k
+            ? "Bypassed (Standalone 5.7K)"
+            : (bypassedByOversample ? "Bypassed (Standalone 1080p60 OS)" : (bypassedByFhd60 ? "Bypassed (Standalone 2K 60p)" : "Always Included"))
 
         return HStack(alignment: .top, spacing: 12) {
             Image(systemName: desc.icon)
@@ -756,7 +772,7 @@ public struct CameraWorkspaceView: View {
                     Text(desc.title)
                         .font(.callout.weight(.semibold))
                     StudioStatusPill(
-                        bypassedByStandalone ? "Bypassed (Standalone 2K 60p)" : "Always Included",
+                        pillLabel,
                         color: bypassedByStandalone ? .secondary : .blue
                     )
                 }

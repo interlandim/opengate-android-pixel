@@ -398,7 +398,7 @@ class ConformanceKitTests(unittest.TestCase):
         self.assertGreaterEqual(data["section5_ct6_targets_count"], 9)
         zv_sec5 = zv["priorities"][1]["section5_verified_ct6_targets"]
         self.assertGreaterEqual(len(zv_sec5), 9)
-        self.assertTrue(any("0x11d70d0" in t["address_or_ptr"] for t in zv_sec5))
+        self.assertTrue(any("0x17f2728" in t["address_or_ptr"] for t in zv_sec5))
         self.assertTrue(any("0x199655c" in t["address_or_ptr"] for t in zv_sec5))
 
         # 2. --body fx3_702 --json + markdown output
@@ -458,7 +458,10 @@ class ConformanceKitTests(unittest.TestCase):
         self.assertTrue(cli_res["ok"])
         self.assertTrue(cli_res["selftest"])
         self.assertEqual(sconf.normalize_body_id("ILME-FX3A"), "fx3a_200")
+        self.assertEqual(sconf.normalize_body_id("fx3a_202"), "fx3a_202")
+        self.assertEqual(sconf.normalize_body_id("ILME-FX30"), "fx30_601")
         self.assertEqual(sconf.normalize_body_id("ILCE-6700"), "a6700_200")
+        self.assertEqual(sconf.normalize_body_id("ILCE-7M4"), "a7iv_602")
 
         # Clean-room compliance check
         cr_res = verify_clean_room.verify_clean_room(REPO_ROOT)
@@ -705,7 +708,10 @@ class ConformanceKitTests(unittest.TestCase):
         self.assertTrue(cli_res["ok"])
         self.assertTrue(cli_res["selftest"])
         self.assertEqual(sconf.normalize_body_id("ILME-FX3A"), "fx3a_200")
+        self.assertEqual(sconf.normalize_body_id("fx3a_202"), "fx3a_202")
+        self.assertEqual(sconf.normalize_body_id("ILME-FX30"), "fx30_601")
         self.assertEqual(sconf.normalize_body_id("ILCE-6700"), "a6700_200")
+        self.assertEqual(sconf.normalize_body_id("ILCE-7M4"), "a7iv_602")
 
 
 if __name__ == "__main__":

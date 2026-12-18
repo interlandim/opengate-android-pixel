@@ -34,7 +34,7 @@
 
 > [!WARNING]
 > **READ BEFORE USE — ALPHA PRE-RELEASE / VOLATILE RAM ONLY / AS-IS (GPL-3.0)**
-> - **100% VOLATILE RAM ONLY (`persistent_writes: false`):** Every patch runs in temporary camera RAM (`/tmp/jiritsu/`). **Zero bytes** are written to eMMC flash (`nflasha*`), `boot0`/`boot1`, or `BK4` settings. **Pulling the battery for ≥ 10 seconds restores 100% stock firmware state.**
+> - **No Persistent Writes (`persistent_writes: false`):** Patches run in volatile camera RAM. The only flash write is one transient helper file (`/tmp/jiritsu/libJit.so` on the service partition `nflasha6`) that is deleted and read back to confirm it is gone. **Pulling the battery for ≥ 10 seconds restores stock firmware behaviour.**
 > - **READ-ONLY PREFLIGHT FIRST:** Never apply patches until the read-only preflight returns **`VERDICT READY`** on your exact pinned firmware version (`ZV-E1 2.02`, `a7S III 5.01`, or `FX3 7.02`).
 > - **`24p` (`23.98p`), `25p` (PAL), or `30p` (`29.97p`) ONLY WHILE APPLIED:** Shoot only at `24p` (`23.976p`), `25p` (`PAL`, drive mode `0x820`), or `30p` (`29.97p`) in `XAVC HS 4K`, `XAVC S 4K`, or `XAVC S-I 4K`. Switching to `50p`, `60p`, or `120p` under `3840×2560` open gate exceeds the `IMX510` readout ceiling and crashes the camera.
 > - **PROVIDED AS-IS WITHOUT WARRANTY OF ANY KIND (GPL-3.0-or-later).** You can explore the entire macOS app and CLI offline in **Mock Camera Mode** before ever plugging in a camera.
@@ -67,20 +67,23 @@ Sony's 12.1MP full-frame sensor (`IMX510` + `CXD90057` BIONZ XR) physically read
 
 ## Supported Cameras, Firmware Pins & Evidence Matrix
 
-All 262 `.so` helper binaries across 7 bodies in `kits/` are compiled reproducibly with `ziglang 0.13.0` (`clang 18.1.6`), pinned by SHA-256, and verified in Unicorn AArch64 / ARM32 emulation (`0` clean-room violations). **Recommended profile for field use: `Safe Daily 3:2` (`core_open_gate` + `mp4_3x2` + `screen_3x2`).**
+All 330 `.so` helper binaries across 9 bodies in `kits/` are compiled reproducibly with `ziglang 0.13.0` (`clang 18.1.6`), pinned by SHA-256, and verified in Unicorn AArch64 / ARM32 emulation (`0` clean-room violations). **Recommended profile for field use: `Safe Daily 3:2` (`core_open_gate` + `mp4_3x2` + `screen_3x2`).**
 
 <!-- BEGIN GENERATED SUPPORT MATRIX -->
-### Supported Bodies & Pinned Firmware (`v0.3.2-alpha (7-Body Express & Cinema Release)`)
+### Supported Bodies & Pinned Firmware (`v0.3.4-alpha (10-Body Express & Cinema Release)`)
 
 | Camera Body | Model ID | Pinned Firmware | `body_id` | Build ID (`version.txt`) | Pinned Helpers | Evidence Summary |
 |---|---|---|---|---|---:|---|
-| **Sony ZV-E1** | `ZV-E1` | **`2.02`** | `zve1_202` | `32000_08.2025101101` | 66 `.so` | Bytes + Emu ✅ · `23.98p` + SteadyShot HW ✅ · `25p`/`29.97p`/Experimental ⬜ |
-| **Sony a7S III** | `ILCE-7SM3` | **`5.01`** | `a7s3_501` | `39183_16.2026041504` | 59 `.so` | Bytes + Emu ✅ · `23.98p` HW ✅ · `25p`/`29.97p`/Experimental ⬜ |
-| **Sony FX3** | `ILME-FX3 (not FX3A)` | **`7.02`** | `fx3_702` | `39180_21.2025122503` | 55 `.so` | Bytes + Emu ✅ · `23.98p` + PAL `25p` + 4:3 panel HW ✅ · `29.97p`/Experimental ⬜ |
+| **Sony ZV-E1** | `ZV-E1` | **`2.02`** | `zve1_202` | `32000_08.2025101101` | 70 `.so` | Bytes + Emu ✅ · `23.98p` + SteadyShot + `ddxbase` (#34/#49: `3840×2560` HW ✅, `4224×2816` `+8` fix Emu ✅) · `25p`/`29.97p`/Experimental ⬜ |
+| **Sony a7S III** | `ILCE-7SM3` | **`5.01`** | `a7s3_501` | `39183_16.2026041504` | 59 `.so` | Bytes + Emu ✅ · `23.98p` HW ✅ · `25p`/`29.97p`/`ddxbase`/Experimental ⬜ |
+| **Sony FX3** | `ILME-FX3 (not FX3A)` | **`7.02`** | `fx3_702` | `39180_21.2025122503` | 59 `.so` | Bytes + Emu ✅ · `23.98p` + PAL `25p` + 4:3 panel HW ✅ · `29.97p`/`ddxbase`/Experimental ⬜ |
 | **Sony FX3A** | `ILME-FX3A` | **`2.00`** | `fx3a_200` | `39181_03.2025080201` | 41 `.so` | Bytes + Emu ✅ · `23.98p`/`25p`/`29.97p` awaiting HW test ⬜ |
-| **Sony a6700** | `ILCE-6700` | **`2.00`** | `a6700_200` | `32001_06.2025052401` | 19 `.so` | Bytes + Emu ✅ · `23.98p`/`25p`/`29.97p`/`50p` awaiting HW test ⬜ |
+| **Sony FX3A** | `ILME-FX3A` | **`2.02`** | `fx3a_202` | `39181_05.2025122504` | 41 `.so` | Bytes + Emu ✅ · `23.98p` HW + MP4/XML/`rtmd` ✅ (#8) · `25p`/`29.97p`/NLE/Soak ⬜ |
+| **Sony FX30** | `ILME-FX30` | **`6.01`** | `fx30_601` | `31182_15.2025122501` | 31 `.so` | Bytes + Emu ✅ · `ddxbase` HW + 61-min soak ✅ (#46) · `fx30_playback` HW 🟡 (#27) · `3840×2560` / `50p` / `fhd60_oversample` awaiting full Studio clip bundle ⬜ (`og_57k` omitted — `K16` NVRAM hazard) |
+| **Sony a6700** | `ILCE-6700` | **`2.00`** | `a6700_200` | `32001_06.2025052401` | 21 `.so` | Bytes + Emu ✅ · `23.98p`/`25p`/`29.97p`/`50p` awaiting HW test ⬜ |
+| **Sony a7 IV** | `ILCE-7M4` | **`6.02`** | `a7iv_602` | `30181_18.2026041801` | 29 `.so` | Bytes + Emu ✅ (`ddxbase` Emu ✅) · 4K `3840×2560` + `og_57k` `5760×3840` (⚠️ run `K17` putback before normal power-off) awaiting HW test ⬜ |
 | **Sony a7C** | `ILCE-7C` | **`2.03`** | `a7c_203` | `39119_08.2026013101` | 18 `.so` | Bytes + ARM32 Emu ✅ · `23.98p` squeezed 3:2 + `raster_2560` awaiting HW test ⬜ |
-| **Sony ZV-E10** | `ZV-E10` | **`2.03`** | `zve10_203` | `30110_06.2026060501` | 8 `.so` | Bytes + ARM32 Emu ✅ · `23.98p` squeezed 3:2 + `raster_2560` awaiting HW test ⬜ |
+| **Sony ZV-E10** | `ZV-E10` | **`2.03`** | `zve10_203` | `30110_06.2026060501` | 10 `.so` | Bytes + ARM32 Emu ✅ · USB preflight/apply/dump HW ✅ (#1); `screen_3x2` (`S16`/`S17` 3:2 LCD) awaiting HW test; `ogsq_zve10_v1` (`dfe_drv`-only) kept 16:9 `40.461 ms` — IMX284/FE/DFE/timing readout port pending ⬜ |
 
 ### Granular Evidence Summary (Generated from [`docs/support_matrix.json`](docs/support_matrix.json))
 
@@ -122,20 +125,38 @@ All 262 `.so` helper binaries across 7 bodies in `kits/` are compiled reproducib
 | `fx3_702` | `23.98p / 25p / 29.97p` | `v60_cardspeed / pal25_hevc / pal25_hevc_422 / nr_off / desqueeze_osd / anamorphic_17_18x / hdmi32_pro / wildcard_menu` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | `fx3a_200` | `23.98p / 25p / 29.97p` | `core_open_gate + mp4_3x2 + screen_3x2` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | `fx3a_200` | `23.98p-120p` | `hdmi32 / high_bitrate / high_bitrate_30p / xavc_si / hfr_fallback / fhd60_3x2 / v60_cardspeed / nr_off` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `fx3a_202` | `23.98p` | `core_open_gate + mp4_3x2 + screen_3x2` | `recommended` | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `fx3a_202` | `25p / 29.97p` | `core_open_gate + mp4_3x2 + screen_3x2` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `fx3a_202` | `23.98p-120p` | `hdmi32 / high_bitrate / high_bitrate_30p / xavc_si / hfr_fallback / fhd60_3x2 / v60_cardspeed / nr_off` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `fx30_601` | `23.98p / 25p / 29.97p / 50p (PAL)` | `core_open_gate + mp4_3x2 + screen_3x2` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | 🟡 | ⬜ | ⬜ |
+| `fx30_601` | `23.98p / 25p / 29.97p (and 50p/59.94p oversampled HD)` | `hdmi32 / fx30_playback / xavc_si / v60_cardspeed / nr_off / fhd60_oversample` | `experimental` | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ | ⬜ | 🟡 | ⬜ | ⬜ |
 | `a6700_200` | `23.98p / 25p / 29.97p / 50p (PAL)` | `core_open_gate + mp4_3x2 + screen_3x2` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | `a6700_200` | `23.98p / 25p / 29.97p / 50p (PAL)` | `v60_cardspeed / nr_off` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | — | — | — | — | ⬜ | ⬜ |
+| `a6700_200` | `50p / 59.94p` | `fhd60_oversample` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | — | — | ⬜ | ⬜ | ⬜ | ⬜ |
 | `a7c_203` | `23.98p` | `core_open_gate` | `recommended` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | `a7c_203` | `23.98p` | `raster_2560` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| `zve10_203` | `23.98p` | `core_open_gate` | `recommended` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `zve10_203` | `23.98p` | `core_open_gate` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `zve10_203` | `23.98p` | `screen_3x2` | `recommended` | ✅ | ✅ | ⬜ | — | — | — | — | — | ⬜ | ⬜ |
 | `zve10_203` | `23.98p` | `raster_2560` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `a7iv_602` | `23.98p / 25p / 29.97p` | `core_open_gate + mp4_3x2 + screen_3x2` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `a7iv_602` | `23.98p / 25p / 29.97p` | `nr_off` | `experimental` | ✅ | ✅ | ⬜ | — | — | — | — | — | ⬜ | ⬜ |
+| `a7iv_602` | `23.98p / 25p / 29.97p` | `og_57k` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `zve1_202` | `23.98p / 25p / 29.97p` | `ddxbase` | `recommended` | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `fx3_702` | `23.98p / 25p / 29.97p` | `ddxbase` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `a7s3_501` | `23.98p / 25p / 29.97p` | `ddxbase` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `a7iv_602` | `23.98p / 25p / 29.97p` | `ddxbase` | `experimental` | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `fx30_601` | `23.98p / 25p / 29.97p / 50p` | `ddxbase` | `recommended` | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 
-_Legend: ✅ Verified · 🟡 Partial (upstream/architectural evidence; full Studio conformance clip pending) · ⬜ Pending untouched camera original · ⛔ Hardware-blocked · — N/A. See the full matrix including blocked `50p/60p/120p` and `a7iv_602` rows in [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)._
+_Legend: ✅ Verified · 🟡 Partial (upstream/architectural evidence; full Studio conformance clip pending) · ⬜ Pending untouched camera original · ⛔ Hardware-blocked · — N/A. See the full matrix including blocked `50p/60p/120p` rows in [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)._
 <!-- END GENERATED SUPPORT MATRIX -->
 
 > [!NOTE]
 > - **Exact firmware required:** Only `ZV-E1 2.02`, `a7S III 5.01`, and `FX3 7.02` (`ILME-FX3`, **not** `ILME-FX3A`) are supported. Preflight rejects any mismatched `DeviceInfo.xml` or memory identity page before touching RAM.
-> - **Sony a7 IV Clip Support:** The built-in Clip Inspector (`cli/bionz_clip_check.py`) also validates `3840×2560` and `5760×3840` clips from `a7iv-open-gate-test`.
+> - **Sony a7 IV (`a7iv_602`), a6700 (`a6700_200`), FX30 (`fx30_601`) & FX3A (`fx3a_200` / `fx3a_202`) Support:** Studio includes full clean-room RAM kits for `a7iv_602` (4K `3840×2560` + standalone `og_57k` `5760×3840`), `fx30_601` (`3840×2560` at `23.98p`/`25p`/`29.97p` + PAL `50p` `UseCore=2`, `fx30_playback`, `hdmi32`, `xavc_si`, `v60_cardspeed`, `nr_off`, and standalone `fhd60_oversample`), `a6700_200` (`3840×2560` at `23.98p`/`25p`/`29.97p` + PAL `50p` `UseCore=2`, plus standalone `fhd60_oversample`; **caveat on `a6700_200` & `fx30_601`: avoid `XAVC HS 4:2:2 50p` while applied, which triggers a camera restart**), and both `fx3a_200` (`2.00`) and `fx3a_202` (`2.02`). `cli/bionz_clip_check.py` inspects both `3840×2560` and `5760×3840` clips.
 > - **Help validate on hardware:** This project is in active **v0.3.1-alpha** testing. If you run it on hardware, please submit a [Field Test Report](https://github.com/jeromykovatana/opengate-studio/issues/new?template=field-test-report.yml) with untouched camera originals.
+
+> [!WARNING]
+> **`og_57k` `K16` NVRAM Hazard (`BKID 0x00030072`):** Upstream `og_57k` `K16` (`unit-count`: `0x143c9b8` on `a7iv_602`, `0x155d630` on FX30 `6.01`, `0x015ff090` on ZV-E10 II) writes inside the `CamShadow` NVRAM backup region (`BKID 0x00030072`). Powering the camera off normally while `K16` is applied persists that non-stock value across battery pulls and can trigger fatal mode-switch errors (`HsTypeToIndex`). **`fx30_601` intentionally omits `og_57k`** until a 100% volatile replacement exists, and **`a7iv_602` `og_57k` users MUST run `K17` putback before a normal power-off**.
 
 ---
 
@@ -162,7 +183,7 @@ Pick **Safe Daily 3:2 (Recommended)** for the smallest volatile RAM footprint, o
 Requires **macOS 14+** (tested through macOS 27) and **Python 3.9+** (Apple Silicon `arm64` prebuilt bundle on [Releases](https://github.com/jeromykovatana/opengate-studio/releases); Xcode CLT / `swift` optional if rebuilding from source). **No Homebrew `libusb` or Windows Zadig driver needed.**
 
 1. **Download & Open:** Download `OpenGate-Studio-v0.3.1-alpha-macos-arm64.zip` from **[GitHub Releases](https://github.com/jeromykovatana/opengate-studio/releases)**, or clone and run `./setup_and_open_mac.command`.
-2. **One-Time Camera Menu Prep:** Set `USB Connection = Mass Storage`, `Power Save Start Time = Off` & `Power Save by Monitor = Off` (so sleep never resets volatile RAM back to `16:9`), and Movie mode to `24p` (`23.98p`), `25p` (PAL), or `30p` (`29.97p`).
+2. **One-Time Camera Menu Prep:** Set `USB Connection = Mass Storage`, `Power Save Start Time = Off` & `Power Save by Monitor = Off` (so sleep never resets volatile RAM back to `16:9`), `Proxy Recording = Off`, and Movie mode to `24p` (`23.98p`), `25p` (PAL), or `30p` (`29.97p`).
 3. **1-Click Express Apply (~10s, 0 Cable Replugs):**
    - Pull the battery `>= 10s`, power **ON** in **Stills** mode, and plug in USB-C (`OpenGate Studio.app` live auto-detects your camera via `IOKit`).
    - Click **Apply Open-Gate (3:2)** (~10s single pass, zero cable replugs, no Movie-mode replug) and authorize `sudo` / Touch ID once to release `iousbmassstorage`.
@@ -234,7 +255,7 @@ Every single-pass express run (`Q19` Safe Daily 3:2 / `F19` Cinema Full 3:2) fus
 flowchart LR
     G1["1. Cold-Boot Stills\n(Battery >= 10s, Power Save Off, 24p/25p/30p)"] --> G2["2. Fused Q19/F19 Preflight (Pass 1)\n(DeviceInfo.xml + FW SHA-256 + Stock/Mixed Pre-Check)"]
     G2 -->|"Mixed / Mismatch"| BP["Fail-Closed Abort\n(Pull Battery >= 10s to Restore Stock)"]
-    G2 -->|"Stock Verified"| G3["3. Ordered RAM Apply (Pass 2)\n(/tmp/jiritsu/ · 0 flash writes · 0 replugs)"]
+    G2 -->|"Stock Verified"| G3["3. Ordered RAM Apply (Pass 2)\n(/tmp/jiritsu/ · no persistent writes · 0 replugs)"]
     G3 --> G4["4. Pass 3 Read-Back Verify\n(Same Session RAM Verification)"]
     G4 -->|"SAFE TO UNPLUG USB-C"| SHOOT["5. Shoot 3:2 @ 23.98p/25p/29.97p\n(Native MP4 + rtmd Gyro)"]
     SHOOT --> END["express-putback OR\nBattery Pull >= 10s (100% Stock)"]
@@ -255,7 +276,7 @@ flowchart LR
 <details>
 <summary><strong>Can this brick my camera or void my warranty?</strong></summary>
 
-Every patch targets **volatile camera RAM only** (`persistent_writes: false`) via `/tmp/jiritsu/`. Nothing is written to `nflasha*` eMMC flash partitions, bootloaders, or persistent `BK4` settings, and no firmware files are modified or flashed. Pulling the battery for 10+ seconds clears volatile RAM and restores factory state. **However, entering USB service mode is not authorized by Sony, is performed solely at your own risk, and may affect Sony's manufacturer warranty coverage.** This software is provided **AS-IS under GPL-3.0-or-later without warranty or liability of any kind**—always run the read-only preflight check first, keep the battery charged, and validate on non-critical shoots before production use.
+Every patch targets **volatile camera RAM only** (`persistent_writes: false`). Nothing persistent is written: no settings, no `boot0`/`boot1`, no `BK4`/`BACKUP.BIN`, and no firmware file. The only flash write in a run is one transient helper file (`/tmp/jiritsu/libJit.so` on `nflasha6`) that is deleted and verified gone before the session ends. Pulling the battery for 10+ seconds clears volatile RAM and restores factory state. **However, entering USB service mode is not authorized by Sony, is performed solely at your own risk, and may affect Sony's manufacturer warranty coverage.** This software is provided **AS-IS under GPL-3.0-or-later without warranty or liability of any kind**—always run the read-only preflight check first, keep the battery charged, and validate on non-critical shoots before production use.
 
 </details>
 
@@ -290,7 +311,7 @@ No. Leave a normal formatted SD or CFexpress card in **Slot 1** only so the came
 <details>
 <summary><strong>What about Sony a7 IV, Windows, or Linux?</strong></summary>
 
-- **Sony a7 IV (`6.02`):** Use [ArcaneLantern/a7iv-open-gate-test](https://github.com/ArcaneLantern/a7iv-open-gate-test) for `3840×2560` and `5760×3840` RAM patches; `cli/bionz_clip_check.py` already inspects a7 IV open-gate clips.
+- **Sony a7 IV (`6.02`):** Supported natively via `a7iv_602` (`3840×2560` Safe Daily `Q19`/`Q20` + standalone `og_57k` `5760×3840` `K5`/`K16`/`K19` — **note:** `K16` writes `0x143c9b8` inside `CamShadow` NVRAM `BKID 0x00030072`, so always run `K17` putback before a normal power-off), and `cli/bionz_clip_check.py` inspects both `3840×2560` and `5760×3840` clips.
 - **Windows & Linux:** The pure-Python CLI (`cli/studio_cli.py`, `cli/studio_step_run.py`, `cli/studio_live_apply.py`) and vendored `transport/` work across Python 3 platforms (Windows requires Zadig drivers: `libusb-win32` or `WinUSB` for Mass Storage `054C:0D95`, and **`WinUSB`** for Service Mode `054C:0336`). The SwiftUI app targets macOS 14+.
 
 </details>
@@ -325,9 +346,39 @@ No. Leave a normal formatted SD or CFexpress card in **Slot 1** only so the came
 
 ---
 
+## Opt-In Persistent Mode (BIONZ XR V8 — `persistent/`)
+
+By default, all Studio kits in `kits/*` (including the macOS SwiftUI app and Android companion APK) remain **100% Volatile RAM Only (`persistent_writes: false`)**.
+
+For users who want Open Gate armed across battery swaps via **`C1` 1.5s hold**, an isolated, opt-in **Persistent V8** package is available under [`persistent/`](persistent/README.md) and `cli/studio_cli.py persistent` (modeled on [`ImweBa/fx3a-open-gate`](https://github.com/ImweBa/fx3a-open-gate), GPLv3):
+
+| Body | Firmware | Status | Summary |
+|---|---|---|---|
+| **Sony ZV-E1** | **`2.02` (NTSC 60 Hz)** | ✅ **Live Hardware-Verified (2026-12-10)** | Verified end-to-end on physical hardware: `compat` (`COMPAT=YES`, `60/60` guards, `552` stock sites `READY`, `dmmwb` `stock(10MB)`) -> `probe` (`0x66`) -> `ramtest` (`C1` toggle + `3840×2560` `SAR 1:1 / DAR 3:2` XAVC S-I `23.98p` @ `228.9 Mbps` with intact `rtmd` gyro + 10s battery-pull revert) -> `install` (`LIVE_SELFCHECK_GATE: PASS`, `/setting/opengated`, exact `1,475 B` in-place `/usr/bin/startBTCore.sh`) -> **persistent `C1` toggle verified after 10s battery-pull cold boot**. |
+| **Sony FX3** | **`7.02`** | 🧪 **Offline-Verified / Awaiting Live HW Test** | `6/6` simulated USB modes + `15/15` USB safety refusals + host Rules A–E tests passed (`avdec32_fx3_v2` playback fix included); live hardware test pending. |
+
+```bash
+# List persistent targets and verify all 12 SHA-256 helper pins offline
+python3 cli/studio_cli.py persistent --list --json
+
+# Offline selftest (simulated USB + 15/15 safety refusals, 0 USB contact)
+for m in compat probe ramtest status install uninstall; do
+  python3 cli/studio_cli.py persistent --body zve1_202 --mode "$m" --selftest --json
+done
+```
+
+**Mandatory Safety Rules:**
+- **Zero Sony ELF edits on flash:** Never modifies `appFw.so`, `im.elf`, `av-cam.bin`, or `libmpr.so` on flash; modifies only `/setting/opengated` + exact-length in-place `/usr/bin/startBTCore.sh` (and includes self-contained `uninstall` restoring 100% stock bytes).
+- **Required live order:** Always run `compat` -> `probe` -> volatile `ramtest` (battery pull reverts) on your exact body before running `install --go` (requires **Bluetooth ON** + typed confirmation `FLASH ZVE1` / `FLASH FX3`).
+- **ZV-E1 frame rate limit:** Shoot **23.98p (NTSC)** or **25p (PAL)** only (`29.97p` / `50p` / `60p` / `120p` are unsupported).
+- **macOS & emergency recovery:** Run `.command` launchers directly from `Terminal.app` (for macOS *Removable Volumes* permission) over a direct USB-C port. Without a cable, booting twice consecutively with **no SD card inserted** triggers Rule A automatic removal of `/setting/opengated`.
+
+---
+
 ## Credits, License & Legal
 
 - **Original Open-Gate Research & Volatile RAM Loader:** [ArcaneLantern](https://github.com/ArcaneLantern) (`a7iv-open-gate-test`, `a7siii-open-gate-test`, `fx3-open-gate-test`, `zve1-open-gate-test`)
+- **Persistent Userspace V8 Pattern & Rules A–E Spine:** [ImweBa/fx3a-open-gate](https://github.com/ImweBa/fx3a-open-gate) (GPLv3)
 - **Sony USB Service Protocol Tooling:** [ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) (vendored MIT components in `transport/third_party/sony-pmca-re`)
 - **License & Notices:** GNU General Public License v3.0 or later (`GPL-3.0-or-later`) — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

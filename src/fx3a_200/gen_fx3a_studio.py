@@ -22,7 +22,7 @@ from capstone import CS_ARCH_ARM, CS_ARCH_ARM64, CS_MODE_ARM, CS_MODE_THUMB, Cs
 
 HERE = Path(__file__).resolve().parent
 STUDIO_ROOT = HERE.parents[1]
-WORKSPACE_ROOT = STUDIO_ROOT.parent
+WORKSPACE_ROOT = Path(os.environ.get("STUDIO_WS_ROOT") or str(STUDIO_ROOT.parent))
 
 FW_DIR = Path(os.environ.get("SONY_FW_DIR", str(WORKSPACE_ROOT / "firmwares/fx3a/ghidra_targets")))
 FX3_FW_DIR = WORKSPACE_ROOT / "firmwares/fx3/ghidra_targets"
@@ -293,7 +293,8 @@ def build_design_outsz(cp: bytes) -> dict:
 
 
 def build_design_lcd32(cp: bytes) -> dict:
-    src = json.loads(UPSTREAM_FX3A_LCD.read_text(encoding="utf8"))
+    lcd_src_path = UPSTREAM_FX3A_LCD if UPSTREAM_FX3A_LCD.is_file() else (DESIGNS_DIR / "lcd32dsq_fx3a_200.json")
+    src = json.loads(lcd_src_path.read_text(encoding="utf8"))
     assert src["artifact_sha256"] == hashlib.sha256(cp).hexdigest()
     for s in src["sites"]:
         a = int(s["ram_address"], 16)
@@ -313,15 +314,20 @@ def build_design_lcd32(cp: bytes) -> dict:
 def build_design_hdmi32(cp: bytes, lcd_d: dict) -> dict:
     src = json.loads((DESIGNS_DIR / "hdmi32_fx3_702.json").read_text(encoding="utf8"))
     lcd_addrs = {int(s["ram_address"], 16) for s in lcd_d["sites"]}
+    md = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
     patches = []
     for p in src["patches"]:
         ram = int(p["ram_address"], 16) + cp_delta(int(p["ram_address"], 16))
         old = bytes.fromhex(p["old"])
+        new = bytes.fromhex(p["new"])
         assert cp[ram - BASE : ram - BASE + len(old)] == old
         assert (ram & ~3) not in lcd_addrs
         np = dict(p)
         np["ram_address"] = f"0x{ram:x}"
         np["file_off"] = f"0x{ram - BASE:x}"
+        if np.get("code"):
+            np["old_asm"] = "; ".join(f"{i.mnemonic} {i.op_str}".strip() for i in md.disasm(old, ram))
+            np["new_asm"] = "; ".join(f"{i.mnemonic} {i.op_str}".strip() for i in md.disasm(new, ram))
         patches.append(np)
     guards = []
     for g in src["guards"]:
@@ -462,12 +468,12 @@ def _assemble_r16_cp_cave() -> bytes:
     """Re-assemble FX3A R16 CP-cave (176 B at 0xACAC00) targeting FX3A -0x8 return targets."""
     base = 0xACAC00
     buf = bytearray()
-    # Entry 1 (size3 @ +0x00 -> 0x41c280)
-    # movw r0,#0xd740; movt r0,#0x100; ldrh.w r0,[r0]; ubfx r0,r0,#0,#13
+    # Entry 1 (size3 @ +0x00 -> 0x41c280): read target drive mode directly from [r6]
+    # ldr r0,[r6]; nop*5; ubfx r0,r0,#0,#13
     # cmp.w r0,#0x8c0; beq +0x28; cmp.w r0,#0x820; beq +0x28
     # movw r0,#0xf00; movt r0,#0x870; b.w 0x41c280
     # +0x28: movw r0,#0xf00; movt r0,#0xa00; b.w 0x41c280
-    buf += t2_movw(0, 0xD740) + t2_movt(0, 0x100) + bytes.fromhex("b0f80000c0f30c00")
+    buf += bytes.fromhex("306800bf00bf00bf00bf00bf") + bytes.fromhex("c0f30c00")
     buf += t2_cmp_w(0, 0x8C0) + t2_beq_16(base + len(buf) + 4, base + 0x28)
     buf += t2_cmp_w(0, 0x820) + t2_beq_16(base + len(buf) + 4, base + 0x28)
     buf += t2_movw(0, 0xF00) + t2_movt(0, 0x870) + t2_bw(base + len(buf) + 8, 0x41C280)
@@ -475,9 +481,9 @@ def _assemble_r16_cp_cave() -> bytes:
     buf += t2_movw(0, 0xF00) + t2_movt(0, 0xA00) + t2_bw(base + len(buf) + 8, 0x41C280)
     assert len(buf) == 0x34
 
-    # Entry 2 (pict-ratio @ +0x34 -> 0x1df7c8)
+    # Entry 2 (pict-ratio @ +0x34 -> 0x1df7c8): Imager + 0x530 (0x127b520)
     e2 = len(buf)
-    buf += t2_movw(0, 0xD740) + t2_movt(0, 0x100) + bytes.fromhex("b0f80000c0f30c00")
+    buf += t2_movw(0, 0xB520) + t2_movt(0, 0x127) + bytes.fromhex("b0f80000c0f30c00")
     buf += t2_cmp_w(0, 0x8C0) + t2_beq_16(base + len(buf) + 4, base + e2 + 0x26)
     buf += t2_cmp_w(0, 0x820) + t2_beq_16(base + len(buf) + 4, base + e2 + 0x26)
     buf += bytes.fromhex("4ff0090e1020") + t2_bw(base + len(buf) + 6, 0x1DF7C8)
@@ -485,11 +491,11 @@ def _assemble_r16_cp_cave() -> bytes:
     buf += bytes.fromhex("4ff0020e0320") + t2_bw(base + len(buf) + 6, 0x1DF7C8)
     assert len(buf) == 0x64
 
-    # Entry 3 (hdmi-pict @ +0x64 -> 0x1df842 / 0x1df7d2)
+    # Entry 3 (hdmi-pict @ +0x64 -> 0x1df842 / 0x1df7d2): Imager + 0x530 (0x127b520)
     e3 = len(buf)
     buf += bytes.fromhex("022a") + t2_bne_16(base + len(buf) + 2, base + e3 + 0x24)
     buf += bytes.fromhex("002b") + t2_bne_16(base + len(buf) + 2, base + e3 + 0x24)
-    buf += t2_movw(0, 0xD740) + t2_movt(0, 0x100) + bytes.fromhex("b0f80000c0f30c00")
+    buf += t2_movw(0, 0xB520) + t2_movt(0, 0x127) + bytes.fromhex("b0f80000c0f30c00")
     buf += t2_cmp_w(0, 0x8C0) + t2_beq_16(base + len(buf) + 4, base + e3 + 0x34)
     buf += t2_cmp_w(0, 0x820) + t2_beq_16(base + len(buf) + 4, base + e3 + 0x34)
     assert len(buf) == e3 + 0x24
@@ -543,8 +549,8 @@ def _assemble_k16_cp_cave() -> bytes:
     """Re-assemble FX3A K16 CP-cave (176 B at 0xACAB00) targeting FX3A -0x8 return targets."""
     base = 0xACAB00
     buf = bytearray()
-    # Entry 1 (size5 @ +0x00 -> 0x41c280)
-    buf += t2_movw(0, 0xD740) + t2_movt(0, 0x100) + bytes.fromhex("b0f80000c0f30c00")
+    # Entry 1 (size5 @ +0x00 -> 0x41c280): read target drive mode directly from [r6]
+    buf += bytes.fromhex("306800bf00bf00bf00bf00bf") + bytes.fromhex("c0f30c00")
     buf += t2_cmp_w(0, 0xAE0) + t2_beq_16(base + len(buf) + 4, base + 0x26)
     buf += t2_movw(0, 0x3144) + t2_movt(0, 0x13C) + bytes.fromhex("d0f8a400")
     buf += t2_bw(base + len(buf), 0x41C280)
@@ -552,20 +558,20 @@ def _assemble_k16_cp_cave() -> bytes:
     buf += t2_movw(0, 0x780) + t2_movt(0, 0x500) + t2_bw(base + len(buf) + 8, 0x41C280)
     assert len(buf) == 0x32
 
-    # Entry 2 (pict-ratio @ +0x32 -> 0x1df7c8)
+    # Entry 2 (pict-ratio @ +0x32 -> 0x1df7c8): Imager + 0x530 (0x127b520)
     e2 = len(buf)
-    buf += t2_movw(0, 0xD740) + t2_movt(0, 0x100) + bytes.fromhex("b0f80000c0f30c00")
+    buf += t2_movw(0, 0xB520) + t2_movt(0, 0x127) + bytes.fromhex("b0f80000c0f30c00")
     buf += t2_cmp_w(0, 0xAE0) + t2_beq_16(base + len(buf) + 4, base + e2 + 0x20)
     buf += bytes.fromhex("4ff0090e1020") + t2_bw(base + len(buf) + 6, 0x1DF7C8)
     assert len(buf) == e2 + 0x20
     buf += bytes.fromhex("4ff0020e0320") + t2_bw(base + len(buf) + 6, 0x1DF7C8)
     assert len(buf) == 0x5C
 
-    # Entry 3 (hdmi-pict @ +0x5C -> 0x1df842 / 0x1df7d2)
+    # Entry 3 (hdmi-pict @ +0x5C -> 0x1df842 / 0x1df7d2): Imager + 0x530 (0x127b520)
     e3 = len(buf)
     buf += bytes.fromhex("022a") + t2_bne_16(base + len(buf) + 2, base + e3 + 0x1E)
     buf += bytes.fromhex("002b") + t2_bne_16(base + len(buf) + 2, base + e3 + 0x1E)
-    buf += t2_movw(0, 0xD740) + t2_movt(0, 0x100) + bytes.fromhex("b0f80000c0f30c00")
+    buf += t2_movw(0, 0xB520) + t2_movt(0, 0x127) + bytes.fromhex("b0f80000c0f30c00")
     buf += t2_cmp_w(0, 0xAE0) + t2_beq_16(base + len(buf) + 4, base + e3 + 0x2E)
     assert len(buf) == e3 + 0x1E
     buf += bytes.fromhex("0020acf80000acf80200080c") + t2_bw(base + len(buf) + 12, 0x1DF842)
@@ -1483,7 +1489,7 @@ def emit_fx3a_expected(cp: bytes, av: bytes, lm: bytes, d_og: dict, d_oz: dict, 
         off, old, new = int(p["file_off"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
         lm_entries.append((off, old, new))
     lmr = [f"    {{{o:#x}UL, {len(ol)}, {blob(ol)}, {blob(nw)}}}," for o, ol, nw in sorted(lm_entries, key=lambda x: x[0])]
-    assert len(lmr) == 12 and len(avr) == 101
+    assert len(lmr) == 24 and len(avr) == 101
     out.append("static const struct mp_site lm_sites[] = {\n" + "\n".join(lmr) + "\n};")
     out.append("static const struct mp_site av_sites[] = {\n" + "\n".join(avr) + "\n};")
 

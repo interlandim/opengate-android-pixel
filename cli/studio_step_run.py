@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Multi-body CT6 volatile RAM step runner for OpenGate Studio (zve1_202, a7s3_501, fx3_702, fx3a_200, a6700_200, a7c_203, zve10_203)."""
+"""Multi-body CT6 volatile RAM step runner for OpenGate Studio (zve1_202, a7s3_501, fx3_702, fx3a_200, fx3a_202, fx30_601, a6700_200, a7iv_602, a7c_203, zve10_203)."""
 from __future__ import annotations
 
 import argparse
@@ -89,6 +89,34 @@ BODY_CONFIG: dict[str, dict[str, Any]] = {
             "Keep the camera powered on between steps, and pull the battery >= 10s to restore stock."
         ),
     },
+    "fx3a_202": {
+        "prefix": "fx3a",
+        "model": "ILME-FX3A",
+        "header_model": "ILME-FX3A",
+        "reader": "fx3aread",
+        "firmware": "2.02",
+        "expected_json": "fx3a_expected.json",
+        "report_name": "fx3a_report.txt",
+        "jiritsu_mount": "fallback",
+        "power_switch_note": (
+            "This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. "
+            "Keep the camera powered on between steps, and pull the battery >= 10s to restore stock."
+        ),
+    },
+    "fx30_601": {
+        "prefix": "fx30",
+        "model": "ILME-FX30",
+        "header_model": "ILME-FX30",
+        "reader": "fx30read",
+        "firmware": "6.01",
+        "expected_json": "fx30_expected.json",
+        "report_name": "fx30_report.txt",
+        "jiritsu_mount": "fallback",
+        "power_switch_note": (
+            "This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. "
+            "Keep the camera powered on between steps, and pull the battery >= 10s to restore stock."
+        ),
+    },
     "a6700_200": {
         "prefix": "a6700",
         "model": "ILCE-6700",
@@ -97,6 +125,20 @@ BODY_CONFIG: dict[str, dict[str, Any]] = {
         "firmware": "2.00",
         "expected_json": "a6700_expected.json",
         "report_name": "a6700_report.txt",
+        "jiritsu_mount": "fallback",
+        "power_switch_note": (
+            "This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. "
+            "Keep the camera powered on between steps, and pull the battery >= 10s to restore stock."
+        ),
+    },
+    "a7iv_602": {
+        "prefix": "a7iv",
+        "model": "ILCE-7M4",
+        "header_model": "ILCE-7M4",
+        "reader": "a7ivread",
+        "firmware": "6.02",
+        "expected_json": "a7iv_expected.json",
+        "report_name": "a7iv_report.txt",
         "jiritsu_mount": "fallback",
         "power_switch_note": (
             "This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. "
@@ -136,8 +178,6 @@ BODY_CONFIG: dict[str, dict[str, Any]] = {
 }
 
 STEP_LEVEL_BASE: dict[str, int] = {
-    "U": 2500,
-    "W": 2600,
     "L": 200,
     "S": 300,
     "C": 400,
@@ -161,6 +201,8 @@ STEP_LEVEL_BASE: dict[str, int] = {
     "A": 2200,
     "E": 2300,
     "J": 2400,
+    "U": 2500,
+    "W": 2600,
 }
 
 MultiStepGuard = R.MultiStepGuard
@@ -278,6 +320,36 @@ EARLIER_LIBS: dict[str, str] = {
     # Superseded Kit v3 a7c_203 read-only builds (before Kit v4 screen_3x2 S16/S17)
     "65b5650c356542b24be3ea518e0351bf5ec4d06ee1e035bee828775ae13b22aa": "earlier a7c_203 Kit v3 check (libJit_a7c_check.so)",
     "01018eb5533938957dcdb0ef6d656eaf3b7f8be428b6e97f6b690e15226fb855": "earlier a7c_203 Kit v3 dump (libJit_a7c_dump.so)",
+    # Superseded Kit v4 (lcd32_a7c_v1) a7c_203 builds (before Kit v5 lcd32_a7c_v2 libObj+viewUnified2)
+    "347339b01d895a471a928fd06e06970f5e8297afe868a375b8dd3c37d0b35046": "earlier a7c_203 Kit v4 check (libJit_a7c_check.so)",
+    "dfd2189fe9b110d3813f48d3e0f1478f6ba58eb5f1c2b43bcdc3e5d8b3453413": "earlier a7c_203 Kit v4 dump (libJit_a7c_dump.so)",
+    "11604dbf6d53bfe1b9606c6d7e63ac1352983d2dd91b468b06775477d222580b": "earlier a7c_203 Kit v4 S16 (libJit_a7c_S16.so)",
+    "2834c584b9edbbe181c0073c7c9465bcb3ff4b42525e5c61888b7d6dadda7813": "earlier a7c_203 Kit v4 S17 (libJit_a7c_S17.so)",
+    # Superseded Kit v5 (lcd32_a7c_v2) a7c_203 builds (before Kit v6 lcd32_a7c_v3 ExecCommandSetYuvLayout)
+    "8e9d870b5c8d04be5fb9e908eb5f701d2f03d9de3076df81b2e845b7c6a559da": "earlier a7c_203 Kit v5 check (libJit_a7c_check.so)",
+    "1ab471d02a95f0511fa18242589ba5e0a13adad6daf90a01eb02f9ababb2126d": "earlier a7c_203 Kit v5 dump (libJit_a7c_dump.so)",
+    "20b4ed86a5553075b3c09860affb603a188eac86c1f1db63f3e0d5f2eac06825": "earlier a7c_203 Kit v5 S16 (libJit_a7c_S16.so)",
+    "91a04617016d7a4282e60b45844fe42c9708dada77248840ee1557a3cd831f86": "earlier a7c_203 Kit v5 S17 (libJit_a7c_S17.so)",
+    # Superseded Kit v6 (lcd32_a7c_v3) a7c_203 builds (before Kit v7 lcd32_a7c_v4)
+    "156a7b18cc7ef627cc3a1db2d21a8818a2f2998b879c5522646580a8455912be": "earlier a7c_203 Kit v6 check (libJit_a7c_check.so)",
+    "48afdf5c80d823de0c5dd539451c23d6f55411687f3c5c081543ee073b06d9bb": "earlier a7c_203 Kit v6 dump (libJit_a7c_dump.so)",
+    "5751538a2ef33af8a30418bf1493a7488f42ff54bd957fa7320a931422a7139d": "earlier a7c_203 Kit v6 S16 (libJit_a7c_S16.so)",
+    "7672eef6fd76b197596cc8ba2b4bb08de8216733d10c23d930302705a7267c9d": "earlier a7c_203 Kit v6 S17 (libJit_a7c_S17.so)",
+    # Superseded Kit v7 (lcd32_a7c_v4) a7c_203 builds (before Kit v8 lcd32_a7c_v5 av-cam OutYuv hook)
+    "887193ee1b422bea5b749b93fdc16166b473ed4d9efdf0c6e52411add7a42d67": "earlier a7c_203 Kit v7 check (libJit_a7c_check.so)",
+    "4984f8f37b2926df43484504e4d25f4db6ecff13c9ea29ecf53d39c32f7ddf0d": "earlier a7c_203 Kit v7 dump (libJit_a7c_dump.so)",
+    "7f1095f4223de6067ac3eafac25f26c3f2606d47f85ae7f8e1f29a21b1787f8c": "earlier a7c_203 Kit v7 S16 (libJit_a7c_S16.so)",
+    "49cc336aa66fd64f9b8f1268b0686567521b8e6927eac21b4934f59410c61739": "earlier a7c_203 Kit v7 S17 (libJit_a7c_S17.so)",
+    # Superseded Kit v8 (lcd32_a7c_v5) a7c_203 builds (before Kit v9 lcd32_a7c_v6 VdfInputCmdSetYuvLayoutOption LCD+EVF slot hook)
+    "788cfeb88ec908154ebdadfc3264cf9aad32bf3d22c4b8c8b92df36bc454c9b4": "earlier a7c_203 Kit v8 check (libJit_a7c_check.so)",
+    "23b8547fbb4b27bbdaae5a8e1be1deef3e7444bf7d1471433310f52876140050": "earlier a7c_203 Kit v8 dump (libJit_a7c_dump.so)",
+    "5d9189424f59215022518f1817654da54790e9a5824b31a7fd1034740f296dce": "earlier a7c_203 Kit v8 S16 (libJit_a7c_S16.so)",
+    "bc2178d23eb4b13bac04e5420eb36ecba5094440de288ee76557fc3459ecacae": "earlier a7c_203 Kit v8 S17 (libJit_a7c_S17.so)",
+    # Superseded Kit v9 (lcd32_a7c_v6) a7c_203 builds (before Kit v10 lcd32_a7c_v7 Movie-only 3:2 AF corner brackets)
+    "e1c499544fceddb5f2a64214ed1f23dd27f773d0e9053422b69684272b3583e3": "earlier a7c_203 Kit v9 check (libJit_a7c_check.so)",
+    "64de446fa779291e2e6f713fdf85c32c25a108d0ec70a5a3fc57663e31dc1768": "earlier a7c_203 Kit v9 dump (libJit_a7c_dump.so)",
+    "900f2641b15327e9cc2079c21bb54d00263b3bc46bb620d5ec2c568d90d527b5": "earlier a7c_203 Kit v9 S16 (libJit_a7c_S16.so)",
+    "4a72f4127e37e977357629324070173c85bb1f31f6cd6a96f8c85d81528083a6": "earlier a7c_203 Kit v9 S17 (libJit_a7c_S17.so)",
     # Superseded v1 zve10_203 studio builds (before Jiritsu MOUNT + /tmp_network + ft_backup av_hdr fix)
     "60b2485269c2dd7e2a9712564754fce7f93fe86277bb583f0693c0d6666fa001": "earlier zve10_203 v1 check (libJit_zve10_check.so)",
     "e2642232bf99ac551617ba3a65ad6a598ee23048388d2d99c8883229cca621ce": "earlier zve10_203 v1 dump (libJit_zve10_dump.so)",
@@ -287,6 +359,11 @@ EARLIER_LIBS: dict[str, str] = {
     "b31cd2aa356eaacde07b52fad1fcdce97693b70ab1e2974d030042871253a21b": "earlier zve10_203 v1 L17 (libJit_zve10_L17.so)",
     "d204ebd3d17dca9098f236642e728b901675762bba1ae76ff3dc9e62ee672733": "earlier zve10_203 v1 L19 (libJit_zve10_L19.so)",
     "16a6246b232af6a28095ed22afc0888788f1a9723a44948ff447b88ad58e02dc": "earlier zve10_203 v1 L20 (libJit_zve10_L20.so)",
+    # Superseded v2 zve10_203 dump build (before adding IMX284/FE/DFE/timing_rom/refresh_state pages)
+    "ac6e3a9f6cec848ffcf832cf58f071b03a67c64942c6ef72e37ef6709a70d277": "earlier zve10_203 v2 dump (libJit_zve10_dump.so)",
+    # Superseded v2 zve10_203 read-only builds (before adding screen_3x2 lcd32_zve10_v1 S16/S17 & viewUnified2.so checks)
+    "14683d600de5f9c231ca5e79b4a4729f72312182a1a307251dd33f01b25c9cba": "earlier zve10_203 v2 check (libJit_zve10_check.so)",
+    "696fb047c883d0eae735630cc32c64113caeae834c9ac70c024dd476ccc90824": "earlier zve10_203 v2 dump (libJit_zve10_dump.so)",
     # Superseded v0.2.0-alpha zve1_202, a7s3_501, fx3_702 builds (prior to Phase-2 readcheck/fused hardening)
     "81f5faa2801c6b27fe2997cc9685e496fa9ab3180876f625ee24d1713b1c8cf6": "earlier v0.2.0 zve1_202 check (libJit_zv_check.so)",
     "107e5e0d816093945842e3514eee76cca55f3aac40b37900e63fb1dc0b7e278d": "earlier v0.2.0 zve1_202 dump (libJit_zv_dump.so)",
@@ -2189,6 +2266,18 @@ def report(session: Any, facts: dict[str, Any], which: str) -> None:
             ),
             *(["problem lines:", *["  " + ln for ln in f["problem_lines"]]] if f["problem_lines"] else ["no problem lines"]),
         ]
+    elif which in ("A18", "E18", "Zprobe"):
+        lines = [
+            f"{cfg['model']} {cfg['firmware']} {which}, {time.strftime('%Y-%m-%d %H:%M:%S')}",
+            str(f.get("header") or ""),
+            str(f.get("verdict") or ""),
+        ]
+        if f.get("result_line"):
+            lines.append(f"result: {f['result_line']}")
+        if f.get("problem_lines"):
+            lines.extend(["problem lines:", *["  " + ln for ln in f["problem_lines"]]])
+        else:
+            lines.append("no problem lines")
     else:
         lines = [
             f"{cfg['model']} {cfg['firmware']} {which}, {time.strftime('%Y-%m-%d %H:%M:%S')}",

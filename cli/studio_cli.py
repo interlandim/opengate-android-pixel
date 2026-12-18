@@ -33,9 +33,8 @@ try:
 except ImportError:
     studio_gyro = None  # type: ignore[assignment]
 
-BODY_ORDER = ("zve1_202", "a7s3_501", "fx3_702", "fx3a_200", "a6700_200", "a7c_203", "zve10_203")
+BODY_ORDER = ("zve1_202", "a7s3_501", "fx3_702", "fx3a_200", "fx3a_202", "fx30_601", "a6700_200", "a7iv_602", "a7c_203", "zve10_203")
 OPTIONAL_PACK_ORDER = (
-    "ddxbase",
     "mp4_3x2",
     "anamorphic_3x2",
     "hfr_fallback",
@@ -54,12 +53,16 @@ OPTIONAL_PACK_ORDER = (
     "pal25_hevc",
     "pal25_hevc_422",
     "nr_off",
+    "ddxbase",
     "burst_zv",
     "shutter_angle",
     "cine_ei",
     "fhd60_3x2",
+    "fhd60_oversample",
+    "og_57k",
     "screen_3x2",
     "fx3_playback",
+    "fx30_playback",
     "zv_ftp_ram",
     "wildcard_menu",
 )
@@ -524,8 +527,9 @@ def resolve_pack_plan(
     packs = manifest.get("packs", {})
     if action == "apply":
         selected = _parse_packs(packs_arg, packs)
-        if "fhd60_3x2" in selected:
-            return list(packs["fhd60_3x2"]["apply_steps"]), ["fhd60_3x2"]
+        if len(selected) == 1 and packs.get(selected[0], {}).get("standalone") is True:
+            sp = selected[0]
+            return list(packs[sp]["apply_steps"]), [sp]
 
         steps_run: list[str] = list(packs["core_open_gate"]["apply_steps"])
         active_packs = ["core_open_gate"]
@@ -540,7 +544,11 @@ def resolve_pack_plan(
             else:
                 steps_run.extend(packs["mp4_3x2"]["fallback_apply_steps"])
 
-        for p in (x for x in OPTIONAL_PACK_ORDER if x not in ("mp4_3x2", "hfr_fallback", "fhd60_3x2")):
+        for p in (
+            x
+            for x in OPTIONAL_PACK_ORDER
+            if x not in ("mp4_3x2", "hfr_fallback") and not (packs.get(x, {}).get("standalone") is True)
+        ):
             if p in selected and p in packs:
                 steps_run.extend(packs[p]["apply_steps"])
                 active_packs.append(p)
@@ -561,14 +569,23 @@ def resolve_pack_plan(
                 selected = [
                     p
                     for p in OPTIONAL_PACK_ORDER
-                    if p in packs and p not in ("fhd60_3x2", "hfr_fallback", "zv_ftp_ram", "wildcard_menu", "shutter_angle", "cine_ei", "pal25_hevc_422")
+                    if p in packs
+                    and not (packs[p].get("standalone") is True)
+                    and p not in ("hfr_fallback", "zv_ftp_ram", "wildcard_menu", "shutter_angle", "cine_ei", "pal25_hevc_422")
                 ]
 
-        if "fhd60_3x2" in selected:
-            return list(packs["fhd60_3x2"]["putback_steps"]), []
+        if len(selected) == 1 and packs.get(selected[0], {}).get("standalone") is True:
+            sp = selected[0]
+            return list(packs[sp]["putback_steps"]), []
 
         steps_run = []
-        for p in reversed([x for x in OPTIONAL_PACK_ORDER if x not in ("mp4_3x2", "hfr_fallback", "fhd60_3x2")]):
+        for p in reversed(
+            [
+                x
+                for x in OPTIONAL_PACK_ORDER
+                if x not in ("mp4_3x2", "hfr_fallback") and not (packs.get(x, {}).get("standalone") is True)
+            ]
+        ):
             if p in selected and p in packs:
                 steps_run.extend(packs[p]["putback_steps"])
 
@@ -905,8 +922,8 @@ def _resolve_putback_target_packs(
     packs = man.get("packs", {})
     if packs_arg is not None:
         selected = _parse_packs(packs_arg, packs)
-        if "fhd60_3x2" in selected:
-            return ["fhd60_3x2"]
+        if len(selected) == 1 and packs.get(selected[0], {}).get("standalone") is True:
+            return [selected[0]]
         return ["core_open_gate", *selected]
     saved = saved_active_packs or []
     if saved:
@@ -916,7 +933,9 @@ def _resolve_putback_target_packs(
         *[
             p
             for p in OPTIONAL_PACK_ORDER
-            if p in packs and p not in ("fhd60_3x2", "hfr_fallback", "zv_ftp_ram", "wildcard_menu", "shutter_angle", "cine_ei", "pal25_hevc_422")
+            if p in packs
+            and not (packs[p].get("standalone") is True)
+            and p not in ("hfr_fallback", "zv_ftp_ram", "wildcard_menu", "shutter_angle", "cine_ei", "pal25_hevc_422")
         ],
     ]
 
@@ -1092,7 +1111,9 @@ def _map_sony_usb_product(product_name: str | None) -> tuple[str | None, bool, s
     if not product_name:
         return None, False, None
     p_upper = product_name.strip().upper()
-    # Match ILME-FX3A strictly before ILME-FX3 (prefix substring) so FX3A never loads FX3 offsets.
+    # Match ILME-FX30 and ILME-FX3A strictly before ILME-FX3 (prefix substring) so they never load FX3 offsets.
+    if "ILME-FX30" in p_upper or re.search(r"(?<![A-Z0-9])FX30(?![A-Z0-9])", p_upper):
+        return "fx30_601", False, None
     if "ILME-FX3A" in p_upper:
         return "fx3a_200", False, None
     if "ILME-FX3" in p_upper:
@@ -1105,6 +1126,8 @@ def _map_sony_usb_product(product_name: str | None) -> tuple[str | None, bool, s
         return "zve1_202", False, None
     if "ILCE-7SM3" in p_upper:
         return "a7s3_501", False, None
+    if "ILCE-7M4" in p_upper or "A7M4" in p_upper or "A7 IV" in p_upper or "A7IV" in p_upper:
+        return "a7iv_602", False, None
     if p_upper == "ILCE-7C" or re.search(r"(?<![A-Z0-9])ILCE-7C(?![A-Z0-9])", p_upper):
         return "a7c_203", False, None
     return None, False, None
@@ -1484,7 +1507,26 @@ def cmd_diff_cineprobe(path_a: Path, path_b: Path, body: str | None) -> tuple[in
         return 2, {"ok": False, "error": str(err)}
 
 
+def cmd_persistent(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    import studio_persistent
+    if args.list:
+        payload = studio_persistent.list_targets()
+        return (0 if payload.get("ok", False) else 1), payload
+    if not args.body:
+        return 2, {"ok": False, "error": "--body is required unless --list is passed"}
+    return studio_persistent.run_mode(
+        args.body,
+        args.mode,
+        go=args.go,
+        selftest=args.selftest,
+        confirm=args.confirm,
+        session_dir=args.session_dir,
+        quiet=True,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
+    import studio_persistent
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--json", action="store_true", help="Output JSON")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1643,6 +1685,16 @@ def main(argv: list[str] | None = None) -> int:
     p_cdiff.add_argument("--body", default=None)
     p_cdiff.add_argument("--json", action="store_true")
 
+    p_pers = sub.add_parser("persistent", help="Opt-in V8 persistent open-gate tools (ZV-E1 2.02 HW-verified, FX3 7.02 offline-verified)")
+    p_pers.add_argument("--list", action="store_true", help="List supported persistent targets, status, and pinned SHA-256 checks")
+    p_pers.add_argument("--body", choices=tuple(studio_persistent.PERSISTENT_TARGETS.keys()), default=None)
+    p_pers.add_argument("--mode", choices=studio_persistent.MODES, default="compat")
+    p_pers.add_argument("--selftest", action="store_true", help="Run offline simulated USB + 15/15 safety refusal checks")
+    p_pers.add_argument("--go", action="store_true", help="Execute live USB session (default is offline selftest)")
+    p_pers.add_argument("--confirm", default=None, help="Typed install confirmation phrase ('FLASH ZVE1' or 'FLASH FX3')")
+    p_pers.add_argument("--session-dir", type=Path, default=None)
+    p_pers.add_argument("--json", action="store_true")
+
     args = ap.parse_args(argv)
     if args.cmd == "list-bodies":
         rc, payload = cmd_list_bodies()
@@ -1692,6 +1744,8 @@ def main(argv: list[str] | None = None) -> int:
         rc, payload = cmd_inspect_cineprobe(args.result_path, args.body)
     elif args.cmd == "diff-cineprobe":
         rc, payload = cmd_diff_cineprobe(args.path_a, args.path_b, args.body)
+    elif args.cmd == "persistent":
+        rc, payload = cmd_persistent(args)
     else:
         rc, payload = 2, {"ok": False, "error": f"Unsupported command {args.cmd}"}
 

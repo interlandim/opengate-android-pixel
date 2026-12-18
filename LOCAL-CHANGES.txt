@@ -1,6 +1,17 @@
-Based on OpenGate Studio v0.3.2-alpha (GPL-3.0-or-later), with A7S III-only ddxbase backport from upstream commit 306f69d8ab398b1e31315c2b9135e5e9ac40fac4.
-Credits: Jeromy Kovatana, Arcane Lantern https://github.com/ArcaneLantern, Maximapple (pixel fix), ma1co (Sony-PMCA-RE), and contributors in THIRD_PARTY_NOTICES.md.
-Existing presets, USB code, original payloads and firmware guards retained. Added opt-in pixel checkbox to combined apply/putback; new upstream pinned 44-word A7S III helpers. This differs from the 39-word Mac patch previously tested. No camera test performed for this build.
-Version metadata and About legal text identify this local build. Source and notices included.
+Current-source Android pixel build — 2026-12-18
 
-Build 2: Request USB permission before starting connected-device foreground service; package-scope the mutable USB permission PendingIntent; wait for service startup acknowledgement before invoking camera engine; display startup failures without crashing. Added Android emulator UI regression tests. Updated A7S III helper build/generator wiring and support-matrix helper count. No camera patch bytes changed from build 1.
+Based on OpenGate Studio upstream main ae40d824982fb847ad89943a8c10a04cb55e99b5.
+The pixel checkbox, pixel payloads, Java/Python JSON USB bridge, device-cache
+handling, transfer chunking, and USB diagnostics are upstream current source.
+Retained local startup repair: obtain USB permission before foreground service,
+wait for service readiness before the engine, surface startup errors in the UI.
+Changed desktop-only studio_persistent import to lazy imports so Android can
+bootstrap without a desktop persistent module that upstream does not package.
+No persistent-install UI or payload was added to the APK. Camera patches and
+firmware guards unchanged. Version code 6; 0.3.3-current-pixel. Same signing key.
+Added instrumentation-only tags and tests. No physical camera interaction.
+
+Credits: OpenGate Studio by Jeromy Kovatana, Arcane Lantern
+https://github.com/ArcaneLantern, Maximapple (pixel fix), Sony-PMCA-RE by ma1co,
+and the contributors listed in THIRD_PARTY_NOTICES.md. Original licenses and
+source headers retained; GPL-3.0-or-later with third-party terms as documented.

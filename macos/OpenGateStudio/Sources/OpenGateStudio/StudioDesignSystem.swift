@@ -167,8 +167,9 @@ public struct BodySetupProfile {
                 isFX3: true,
                 isPowerSwitchResetBody: false
             )
-        case "fx3a_200":
-            let fw = bodyInfo?.firmware ?? "2.00"
+        case "fx3a_200", "fx3a_202":
+            let defaultFw = id == "fx3a_202" ? "2.02" : "2.00"
+            let fw = bodyInfo?.firmware ?? defaultFw
             return BodySetupProfile(
                 bodyId: id,
                 shortModelName: "Sony FX3A",
@@ -183,6 +184,24 @@ public struct BodySetupProfile {
                 stillsShortHint: "MODE button set to Stills",
                 stillsModeInstruction: "Press the MODE button and select Stills before connecting USB.",
                 isFX3: true,
+                isPowerSwitchResetBody: false
+            )
+        case "fx30_601":
+            let fw = bodyInfo?.firmware ?? "6.01"
+            return BodySetupProfile(
+                bodyId: id,
+                shortModelName: "Sony FX30",
+                displayName: bodyInfo?.displayName ?? "ILME-FX30 (FX30) \(fw)",
+                requiredFirmware: fw,
+                firmwareBadge: "FX30 -> Ver. \(fw)",
+                firmwareCaution: nil,
+                bodySpecificMovieSetting: "De-Squeeze Display = Off · File Format = XAVC HS 4K / XAVC S 4K / XAVC S-I 4K",
+                powerSaveDetail: "MENU > Setup > Power Setting Option: Power Save Start Time = Off · Auto Power OFF Temp. = High",
+                hasMonitorPowerSave: false,
+                stillsModeTitle: "MODE Button -> Stills",
+                stillsShortHint: "MODE button set to Stills",
+                stillsModeInstruction: "Press the MODE button and select Stills before connecting USB.",
+                isFX3: false,
                 isPowerSwitchResetBody: false
             )
         case "a6700_200":
@@ -200,6 +219,24 @@ public struct BodySetupProfile {
                 stillsModeTitle: "Still/Movie/S&Q Switch -> Still",
                 stillsShortHint: "Still/Movie/S&Q switch on Still + dial on M / S / A / P",
                 stillsModeInstruction: "Set the Still/Movie/S&Q switch to Still and mode dial to M / S / A / P before connecting USB.",
+                isFX3: false,
+                isPowerSwitchResetBody: false
+            )
+        case "a7iv_602":
+            let fw = bodyInfo?.firmware ?? "6.02"
+            return BodySetupProfile(
+                bodyId: id,
+                shortModelName: "Sony a7 IV",
+                displayName: bodyInfo?.displayName ?? "ILCE-7M4 (A7 IV) \(fw)",
+                requiredFirmware: fw,
+                firmwareBadge: "a7 IV -> Ver. \(fw)",
+                firmwareCaution: nil,
+                bodySpecificMovieSetting: "APS-C S35 Shooting = Off · Auto Framing = Off",
+                powerSaveDetail: "MENU > Setup > Power Setting Option: Power Save Start Time = Off · Power Save by Monitor = Off · Auto Power OFF Temp. = High",
+                hasMonitorPowerSave: true,
+                stillsModeTitle: "Still/Movie/S&Q Dial -> Still",
+                stillsShortHint: "Still/Movie/S&Q dial on Still + mode dial on M / S / A / P",
+                stillsModeInstruction: "Set the Still/Movie/S&Q sub-dial to Still and top mode dial to M / S / A / P before connecting USB.",
                 isFX3: false,
                 isPowerSwitchResetBody: false
             )
@@ -370,10 +407,10 @@ public struct ModularPackDescriptor: Identifiable {
             let screenTitle: String
             let screenSubtitle: String
             switch bodyId {
-            case "fx3_702", "fx3a_200":
+            case "fx3_702", "fx3a_200", "fx3a_202", "fx30_601":
                 screenTitle = "3:2 Rear LCD & Native De-Squeeze"
                 screenSubtitle = "Uncropped 3:2 viewfinder framing with live aspect cycle or native de-squeeze."
-            case "a6700_200":
+            case "a6700_200", "a7iv_602":
                 screenTitle = "3:2 Rear LCD Fill & Focus Frames"
                 screenSubtitle = "Uncropped 3:2 viewfinder framing with live aspect cycle or native de-squeeze."
             case "a7s3_501":
@@ -381,7 +418,10 @@ public struct ModularPackDescriptor: Identifiable {
                 screenSubtitle = "Uncropped 3:2 viewfinder framing with live aspect cycle or native de-squeeze."
             case "a7c_203":
                 screenTitle = "3:2 LCD & EVF Live View"
-                screenSubtitle = "Renders 3:2 live view and matching AF boxes on rear LCD (640x428) and EVF (1024x684) while leaving HDMI untouched."
+                screenSubtitle = "Renders 3:2 Movie live view on Rear LCD (640x428) & OLED EVF (1024x682) via av-cam.bin VdfInputCmdSetYuvLayoutOption 0x169134 (LCD slot[1] & EVF slot[13] isCrop=2 + SMP cache sync) plus matching 3x3 grid & Movie AF corner brackets (viewUnified2.so), leaving libObj.so, HDMI, Stills, Magnifier & Playback untouched."
+            case "zve10_203":
+                screenTitle = "3:2 LCD Live View"
+                screenSubtitle = "Renders 3:2 Movie live view on Rear LCD (640x428) via av-cam.bin VdfInputCmdSetYuvLayoutOption 0x163FCC (r7->vt[+0x8dc](r7) LCD slot[1] & EVF slot[13] isCrop=2 + SMP cache sync) plus matching 3x3 grid & Movie AF brackets (viewUnified2.so), leaving HDMI, S&Q, Stills, Magnifier & Playback untouched."
             default:
                 screenTitle = "3:2 LCD Framing & C2 Cycle"
                 screenSubtitle = "Uncropped 3:2 viewfinder framing with live aspect cycle or native de-squeeze."
@@ -425,11 +465,27 @@ public struct ModularPackDescriptor: Identifiable {
                 icon: "waveform.path.ecg.rectangle",
                 tier: .experimental
             )
+        case "fhd60_oversample":
+            return ModularPackDescriptor(
+                id: packId,
+                title: "1080p 50p / 60p 6K Oversampling (Standalone)",
+                subtitle: "Redirects 1080p 59.94p/50p drive mode 0x0B20 -> 0x0820 6K 1:1 readout on stock sensor window (credit: gudelgado1, GPL-3.0; mutually exclusive with core_open_gate).",
+                icon: "rectangle.3.group",
+                tier: .experimental
+            )
         case "fhd60_3x2":
             return ModularPackDescriptor(
                 id: packId,
                 title: "2K 50p / 60p 3:2 Binned Open Gate (Standalone)",
                 subtitle: "Experimental 1920x1280 3:2 binned readout at 50p/59.94p (standalone — replaces 4K open-gate packs).",
+                icon: "rectangle.3.group",
+                tier: .experimental
+            )
+        case "og_57k":
+            return ModularPackDescriptor(
+                id: packId,
+                title: "5.7K (5760x3840) 3:2 Open Gate (Standalone)",
+                subtitle: "Experimental 5760x3840 1:1 sensor readout + XAVC S/HS 300M M=1 (standalone — mutually exclusive with 4K). Warning: K16 sits in CamShadow NVRAM (BKID 0x00030072); run K17 putback before normal power-off.",
                 icon: "rectangle.3.group",
                 tier: .experimental
             )
@@ -464,6 +520,18 @@ public struct ModularPackDescriptor: Identifiable {
                 subtitle: "Bypasses internal coprocessor spatial and temporal noise reduction.",
                 icon: "sparkles.rectangle.stack",
                 tier: .experimental
+            )
+        case "ddxbase":
+            let isHwProven = bodyId == "zve1_202" || bodyId == "fx30_601"
+            let hwLabel = bodyId == "fx30_601" ? "FX30 6.01" : "ZV-E1 2.02"
+            return ModularPackDescriptor(
+                id: packId,
+                title: "Open-Gate Dead/Hot-Pixel Fix (ddxbase)",
+                subtitle: isHwProven
+                    ? "Redirects open-gate defect lookup to Sony's full-sensor 0x8000 BASE list (HW A/B proven on \(hwLabel); credit: Maximapple)."
+                    : "Redirects open-gate defect lookup to Sony's full-sensor 0x8000 BASE list (byte + emulator verified; credit: Maximapple).",
+                icon: "wand.and.stars.inverse",
+                tier: isHwProven ? .recommended : .experimental
             )
         case "desqueeze_osd":
             return ModularPackDescriptor(
@@ -536,6 +604,14 @@ public struct ModularPackDescriptor: Identifiable {
                 subtitle: "Experimental FX3 playback path patch for 3:2 open-gate clips (untested on hardware).",
                 icon: "play.rectangle.on.rectangle",
                 tier: .untestedHardware
+            )
+        case "fx30_playback":
+            return ModularPackDescriptor(
+                id: packId,
+                title: "FX30 Open-Gate Playback Fix",
+                subtitle: "In-camera 3:2 playback decoder patch for FX30 6.01 open-gate clips (HW verified #27).",
+                icon: "play.rectangle.on.rectangle",
+                tier: .experimental
             )
         default:
             return ModularPackDescriptor(
