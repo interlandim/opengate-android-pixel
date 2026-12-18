@@ -43,3 +43,6 @@ kits/*/DeviceInfo.xml -text
 *.zip binary
 *.apk binary
 *.jar binary
+
+# Preserve original FX2 pinned bytes, including upstream CRLF files.
+fx2_vendor/** -text
