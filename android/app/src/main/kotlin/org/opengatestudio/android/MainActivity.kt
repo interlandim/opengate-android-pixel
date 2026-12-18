@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
 private enum class CameraBodyOption(val bodyId: String, val label: String, val firmware: String) {
     ZVE1("zve1_202", "ZV-E1", "2.02"),
     A7S3("a7s3_501", "a7S III", "5.01"),
+    FX2("fx2_101", "FX2 (experimental)", "1.01"),
     FX3("fx3_702", "FX3", "7.02"),
     FX3A("fx3a_200", "FX3A", "2.00"),
     FX3A_202("fx3a_202", "FX3A", "2.02"),
@@ -153,18 +154,22 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
     }
     var showAdvanced by remember { mutableStateOf(false) }
     var includeDdxbase by remember { mutableStateOf(false) }
+    var fx2Pal by remember { mutableStateOf(false) }
     val ddxbaseSupported = selectedBody in setOf(
         CameraBodyOption.ZVE1,
         CameraBodyOption.A7S3,
         CameraBodyOption.FX3,
         CameraBodyOption.A7IV,
-        CameraBodyOption.FX30
+        CameraBodyOption.FX30,
+        CameraBodyOption.FX2
     )
-    val effectivePacks = if (ddxbaseSupported && includeDdxbase) {
+    val basePacks = if (ddxbaseSupported && includeDdxbase) {
         selectedPreset.packs + "ddxbase"
     } else {
         selectedPreset.packs
     }
+
+    val effectivePacks = basePacks + if (selectedBody == CameraBodyOption.FX2 && fx2Pal) listOf("fx2_pal") else emptyList()
 
     var bootstrapping by remember { mutableStateOf(true) }
     var pinsVerified by remember { mutableStateOf(false) }
@@ -194,6 +199,7 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
     fun selectBody(option: CameraBodyOption) {
         if (selectedBody != option) {
             selectedBody = option
+            if (option == CameraBodyOption.FX2) selectedPreset = ExpressPreset.SAFE_DAILY
             confirmFirmwareAndRam = prefs.getBoolean(ramAckKey(option), false)
             lastRunResult = null
         }
@@ -809,13 +815,21 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                 }
             }
 
+            if (selectedBody == CameraBodyOption.FX2) {
+                Text("FX2 1.01 · Experimental · Offline tested only. 3840 × 2560 with optional pixel fix; physical FX2 testing pending.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = fx2Pal, enabled = !isRunning,
+                        modifier = Modifier.testTag("fx2_pal"), onCheckedChange = { fx2Pal = it })
+                    Text("PAL camera (leave off for NTSC)")
+                }
+            }
             // 2x2 Quick-Tap Tile Grid
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ExpressPreset.entries.forEach { preset ->
+                    ExpressPreset.entries.filter { selectedBody != CameraBodyOption.FX2 || it == ExpressPreset.SAFE_DAILY }.forEach { preset ->
                         val isSelected = selectedPreset == preset
                         QuickTapTile(
                             title = preset.label,
@@ -974,7 +988,9 @@ fun FieldCompanionScreen(onKeepScreenOn: (Boolean) -> Unit = {}) {
                         }
 
                         if (ddxbaseSupported) {
-                            val ddxbaseNote = if (selectedBody in setOf(CameraBodyOption.ZVE1, CameraBodyOption.FX30)) {
+                            val ddxbaseNote = if (selectedBody == CameraBodyOption.FX2) {
+                                "FX2 Pixel Fix (experimental, offline tested only; Maximapple PR #31)"
+                            } else if (selectedBody in setOf(CameraBodyOption.ZVE1, CameraBodyOption.FX30)) {
                                 "Dead/Hot-Pixel Fix (ddxbase, HW A/B verified, credit: Maximapple)"
                             } else {
                                 "Dead/Hot-Pixel Fix (ddxbase, emulator verified, credit: Maximapple)"

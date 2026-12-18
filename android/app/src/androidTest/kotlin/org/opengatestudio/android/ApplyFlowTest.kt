@@ -46,12 +46,13 @@ class ApplyFlowTest {
         ui.waitForIdle()
         ui.onNodeWithContentDescription("Advanced and diagnostics").performClick()
         ui.onNodeWithTag("pixel_checkbox").performScrollTo().performClick().assertIsOn()
-        ui.onNodeWithTag("express_apply").performClick()
+        ui.onNodeWithTag("express_apply").assertIsEnabled().performClick()
         ui.waitUntil(30000) {
             ui.onAllNodesWithText("VERDICT READY (open gate applied)", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         val allJson = context.filesDir.walkTopDown().filter { it.isFile && it.extension == "json" }.map { it.readText() }.toList()
         check(allJson.any { it.contains("U16") && it.contains("W16") && it.contains("ddxbase") }) { "Combined pixel steps absent from simulated session" }
+        ui.waitUntil(15000) { runCatching { ui.onNodeWithText("Restore Stock").assertIsEnabled() }.isSuccess }
         ui.onNodeWithText("Restore Stock").performScrollTo().performClick()
         ui.waitUntil(30000) {
             context.filesDir.walkTopDown().filter { it.isFile && it.extension == "json" }.any {
@@ -61,4 +62,28 @@ class ApplyFlowTest {
         }
         ui.onNodeWithTag("camera_selector").assertExists()
     }
+    @Test fun fx2CombinedPixelApplyRestoreSimulation() {
+        ui.waitUntil(60000) { ui.onAllNodesWithText("Checking…").fetchSemanticsNodes().isEmpty() }
+        ui.onNodeWithTag("camera_selector").performClick()
+        ui.onNodeWithText("FX2 (experimental) 1.01").performClick()
+        ui.onNodeWithTag("firmware_consent").performClick()
+        ui.onNodeWithText("Cinema Full 3:2").assertDoesNotExist()
+        ui.onNodeWithText("Simulation").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Advanced and diagnostics").performClick()
+        ui.onNodeWithTag("pixel_checkbox").performScrollTo().performClick().assertIsOn()
+        ui.onNodeWithTag("express_apply").assertIsEnabled().performClick()
+        ui.waitUntil(30000) {
+            ui.onAllNodesWithText("VERDICT READY (FX2 applied)", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.waitUntil(15000) { runCatching { ui.onNodeWithText("Restore Stock").assertIsEnabled() }.isSuccess }
+        ui.onNodeWithText("Restore Stock").performScrollTo().performClick()
+        ui.waitUntil(30000) {
+            ui.onAllNodesWithText("VERDICT READY (FX2 stock)", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val records = File(context.filesDir, "sessions/fx2-summary").listFiles()!!.map { it.readText() }
+        check(records.any { it.contains("d16") && it.contains("e16") && it.contains("ddxbase") })
+        check(records.any { it.contains("e17") && it.contains("d17") })
+    }
+
 }

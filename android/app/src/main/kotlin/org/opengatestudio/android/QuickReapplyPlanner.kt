@@ -58,6 +58,7 @@ object QuickReapplyPlanner {
                     upper.contains("ILCE-7M4") || upper.contains("A7M4") || upper.contains("A7 IV") || upper.contains("A7IV") -> "a7iv_602"
                     upper.contains("ZV-E1") -> "zve1_202"
                     upper.contains("ILCE-7SM3") -> "a7s3_501"
+                    upper.contains("ILME-FX2") -> "fx2_101"
                     upper.contains("ILME-FX3") -> "fx3_702"
                     else -> null
                 }

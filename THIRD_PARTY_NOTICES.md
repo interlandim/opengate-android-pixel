@@ -81,3 +81,7 @@ Files under `persistent/` (opt-in `cli/studio_cli.py persistent`, licensed under
 ### D. Maximapple — `ddxbase` Open-Gate Dead/Hot-Pixel Fix (GNU GPL v3)
 
 The `ddxbase` modular pack (`designs/ddxbase_*.json`, `src/ddxbase/`, and `libJit_*_{U16,U17,W16,W17}.so`) integrates the root-cause analysis, atomic 2-step Thumb-2 BASE (`0x8000`) defect-table redirect design (including the FX30 sub-quad `-(x_off & 3)` shifter and IMX510 `4224x2816` `+8`-row `rect.y_off` fix), and hardware A/B proofs on ZV-E1 `2.02` (`zve1#34`, `zve1#49`) and FX30 `6.01` (`fx30#35`, `fx30#46`) contributed by **Maximapple** (`jeromykovatana/opengate-studio#10`; upstream PRs `zve1#34`/`#49`, `fx3#24`, `a7siii#14`, `a7iv#20`, `fx30#35`) under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**. All changes execute strictly in volatile coprocessor RAM.
+
+## FX2 Android experimental integration
+
+The `fx2_vendor/` tree is Arcane Lantern's FX2 kit with Maximapple's pixel work from https://github.com/ArcaneLantern/fx2-open-gate-test/pull/31 at commit 8fe1aa030c00d75e8167ac4782658c9c9e120da1. Original license text, source headers and vendored Sony-PMCA-RE notices are retained in that tree. FX2 helpers are unmodified. See FX2-PROVENANCE.md for scope and offline-only validation. The custom corresponding source is at https://github.com/interlandim/opengate-android-pixel.

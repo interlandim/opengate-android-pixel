@@ -9,12 +9,13 @@ import org.junit.runner.RunWith
 
 /** Actual Kotlin/Java -> Chaquopy conversion, not Python-only dictionary mocks. */
 class JavaDescriptorFixture {
+    var model = "ILCE-7SM3"
     var service = false
     var transfers = 0
     fun findDevices(vendor: Int?): List<Map<String, Any>> = listOf(mapOf(
         "deviceId" to 7, "idVendor" to 0x054c,
         "idProduct" to (if (service) 0x0336 else 0x0d16),
-        "productName" to "ILCE-7SM3", "hasPermission" to true,
+        "productName" to model, "hasPermission" to true,
         "interfaces" to listOf(mapOf("number" to 0,
             "interfaceClass" to (if (service) 255 else 8),
             "interfaceSubclass" to 6, "interfaceProtocol" to 80,
@@ -62,6 +63,15 @@ for service in (False, True, False):
     assert len(found) == 1, (service, descriptors)
     assert not list(libusb._listDevices(0x054c, 8 if service else 255))
     uninstall_usb_shim()
+from opengate_android.fx2_adapter import kit
+with kit(root, root + '/fx2-test-sessions'):
+    fixture.setModel('ILME-FX2')
+    for service in (False, True, False):
+        fixture.setService(service)
+        install_usb_shim(fixture)
+        from pmca.usb.driver.generic import libusb
+        assert len(list(libusb._listDevices(0x054c, 255 if service else 8))) == 1
+        uninstall_usb_shim()
 assert fixture.getTransfers() == 0
 """.trimIndent(), globals)
     }

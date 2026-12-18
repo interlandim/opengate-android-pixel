@@ -1,20 +1,22 @@
-# OpenGate Android Pixel — current-source build
+# OpenGate Android — FX2 + pixel option
 
-**[Download the latest APK](https://github.com/interlandim/opengate-android-pixel/releases/download/v0.3.3-current-pixel/OpenGate-Studio-Current-Pixel.apk)**. Public download, no GitHub sign-in required.
+Adds **FX2 firmware 1.01 (experimental)** alongside the working A7S III option.
 
-Based on current OpenGate Studio main `ae40d824982fb847ad89943a8c10a04cb55e99b5`, fetched December 18, 2026. This replaces our older release-based custom builds. Current upstream already includes the optional A7S III pixel checkbox and newer Android USB detection code. We retained the local Android foreground-service startup permission repair and fixed a desktop-only eager import which broke upstream Android bootstrap.
+FX2: choose **FX2 (experimental) 1.01**, select PAL only if your camera uses PAL, then enable **Advanced & Logs → FX2 Pixel Fix** before Apply. Open gate and pixel fix run together. Restore Stock includes the matching pixel restore when selected. FX2 offers the 3840 × 2560 preset only.
 
-Choose **a7S III 5.01 → Advanced & Logs → Dead/Hot-Pixel Fix**, then apply your preset. The option starts off. This is the current upstream 44-word pixel patch, not the exact 39-word Mac patch tested earlier. No FX2 support is provided by this app.
+**FX2 is offline/emulator tested only, not tested on a physical FX2.** Its pixel helpers come unchanged from [Maximapple’s unmerged FX2 PR #31](https://github.com/ArcaneLantern/fx2-open-gate-test/pull/31), commit `8fe1aa030c00d75e8167ac4782658c9c9e120da1`. This does not establish physical camera safety or successful recording. Firmware 1.01, identity, old-word and SHA guards remain in the original FX2 engine. No A7S III patch addresses are reused on FX2. No persistent-install feature is exposed.
 
-**Evidence:** Android emulator UI tests passed Apply/no-camera error handling and simulated pixel Apply/Restore. A separate instrumentation test passed actual Kotlin/Java descriptors through Chaquopy into PMCA enumeration across Mass Storage/service/reconnect. The old bridge failed the same real Java-object descriptor test. No USB transfer is sent by that descriptor test. No physical phone or camera was tested with this APK.
+Version `0.3.4-fx2-experimental`, code 7; same signing key as the previous custom APK. Install as an update. The previous working A7S III release remains downloadable.
 
-Version `0.3.3-current-pixel`, code 6, signed with the same key as custom Build 2: install as an update. No camera helper bytes or firmware guards were modified. See LOCAL-CHANGES.txt and BUILD-NOTES.txt.
+Validation: original FX2 offline engine/refusal checks, combined NTSC/PAL Apply/Restore, firmware/consent/pin/cancellation refusals, Android unit tests, emulator UI Apply/Restore, and Java→Chaquopy→PMCA descriptor enumeration. No physical camera was connected during development tests.
 
-Based on OpenGate Studio by Jeromy Kovatana and [Arcane Lantern](https://github.com/ArcaneLantern)'s work; pixel fix by Maximapple; Sony-PMCA-RE by ma1co. GPL-3.0-or-later with third-party terms preserved in LICENSE, THIRD_PARTY_NOTICES.md and original source headers. This custom build is not an official release or endorsement by upstream authors or Sony.
+Based on OpenGate Studio by Jeromy Kovatana, [Arcane Lantern](https://github.com/ArcaneLantern), Maximapple’s pixel work, and ma1co’s Sony-PMCA-RE. Original licenses and notices are preserved; source included. This is an independent custom build.
+
+[Download the APK](https://github.com/interlandim/opengate-android-pixel/releases/download/v0.3.4-fx2-experimental/OpenGate-Studio-FX2-Pixel.apk) — public, no GitHub sign-in required.
 
 ---
 
-Preserved upstream documentation follows. The notes above describe this custom build.
+Preserved upstream documentation follows.
 
 <div align="center">
 

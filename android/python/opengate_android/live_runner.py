@@ -256,6 +256,10 @@ def query_companion_state(
     offline_mock: bool = False,
 ) -> str:
     """Read latest session via ``studio_cli`` and return ``plan_quick_reapply`` decision."""
+    if body_id == "fx2_101":
+        from . import fx2_adapter
+        return _dumps(fx2_adapter.query(unpack_dir, sessions_dir, offline_mock))
+
     unpack_p = Path(unpack_dir)
     sessions_p = Path(sessions_dir)
     pin_res = verify_unpacked_payload(unpack_p)
@@ -495,6 +499,10 @@ def execute_companion_run(
     Enforces SHA-256 pin verification before execution, preserves all OpenGate
     Studio safety gates, and returns a JSON object describing the run outcome.
     """
+    if body_id == "fx2_101":
+        from . import fx2_adapter
+        return _dumps(fx2_adapter.execute(unpack_dir, sessions_dir, action, offline_mock,
+            usb_bridge, firmware_confirmed, confirm_volatile_ram, cancel_file, on_event, packs))
     unpack_p = Path(unpack_dir)
     sessions_p = Path(sessions_dir)
     cancel_p = Path(cancel_file) if cancel_file else None

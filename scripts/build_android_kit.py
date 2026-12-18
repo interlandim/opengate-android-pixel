@@ -49,6 +49,12 @@ def collect_android_kit_entries(repo_root: Path = REPO_ROOT) -> list[tuple[str, 
         raise RuntimeError("Clean-room verification failed: " + "; ".join(clean_res["errors"]))
 
     entries: dict[str, Path] = {}
+    # Original FX2 kit, pinned to PR #31; no camera helper bytes are rebuilt here.
+    for p in sorted((repo_root / "fx2_vendor").rglob("*")):
+        if p.is_file() and p.suffix.lower() in {".py", ".json", ".so", ".xml", ".h", ".c", ".txt", ".md"}:
+            entries[str(p.relative_to(repo_root))] = p
+    entries["fx2_vendor/LICENSE"] = repo_root / "fx2_vendor/LICENSE"
+
 
     for body_id in BODY_IDS:
         kit_dir = repo_root / "kits" / body_id

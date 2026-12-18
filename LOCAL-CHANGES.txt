@@ -15,3 +15,5 @@ Credits: OpenGate Studio by Jeromy Kovatana, Arcane Lantern
 https://github.com/ArcaneLantern, Maximapple (pixel fix), Sony-PMCA-RE by ma1co,
 and the contributors listed in THIRD_PARTY_NOTICES.md. Original licenses and
 source headers retained; GPL-3.0-or-later with third-party terms as documented.
+
+FX2 extension: version 0.3.4-fx2-experimental, code 7. Separate fx2_101 adapter, vendored unchanged FX2 PR #31 source at 8fe1aa030c00d75e8167ac4782658c9c9e120da1. Original pins, identity and old-word checks retained; region selector; combined pixel/apply and restore. FX2 experimental labeling and no Cinema Full. Tests and provenance in FX2-PROVENANCE.md. No physical FX2 tested.
